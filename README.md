@@ -26,13 +26,15 @@ and Seeed's B601 / reBot Arm 102 drivers.
 
 ## Tested with
 
+<img src="docs/media/dell-pro-max-gb10.png" alt="Dell Pro Max with GB10" width="300"><br><sub>Dell Pro Max with GB10. Image: Dell Technologies</sub>
+
 | Part | Details |
 |---|---|
 | Follower | Seeed reBot **B601-RS** (RobStride motors, IDs 1–7) |
 | Leader | Seeed **reBot Arm 102** (FashionStar servos, USB-serial `/dev/ttyUSB0`) |
 | CAN adapter | PCAN-USB as socketcan `can0`, classic CAN 1 Mbit/s |
 | Camera | Logitech Brio 100 (USB UVC) |
-| Host | NVIDIA GB10 (aarch64), Ubuntu 24.04, Docker 29, Compose v5 |
+| Host | [Dell Pro Max with GB10](https://www.dell.com/en-ca/shop/desktop-computers/spd/dellpromaxwithgb10fcm1253) (NVIDIA GB10, aarch64, 128 GB unified memory), Ubuntu 24.04, Docker 29, Compose v5 |
 
 ## Setup
 

@@ -68,6 +68,16 @@ tr:last-child td{border-bottom:0}
 .arch svg{display:block;width:100%;height:auto}
 .arch text{font:13px system-ui,sans-serif;fill:var(--ink)}
 .arch .muted{fill:var(--ink2);font-size:12px}
+.hw{display:grid;grid-template-columns:300px 1fr;gap:26px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin-top:22px}
+.hw figure{margin:0;text-align:center}
+.hw figure>a{display:block;background:#eef0f2;border-radius:10px;padding:16px 12px}
+.hw img{width:300px;max-width:100%;height:auto;display:block;margin:0 auto}
+.hw figcaption{font-size:12px;color:var(--ink2);margin-top:8px}
+.hw h3{margin:0 0 6px;font-size:18px}
+.hw p{margin:0 0 8px;color:var(--ink2);font-size:15px}
+.hw .specs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.hw .specs span{font-size:12.5px;border:1px solid var(--line);border-radius:999px;padding:2px 10px;color:var(--ink2);background:var(--page)}
+@media (max-width:700px){.hw{grid-template-columns:1fr}}
 .road{display:grid;gap:12px}
 .road .item{display:grid;grid-template-columns:120px 1fr;gap:18px;align-items:start;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
 .tag{display:inline-block;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;border:1px solid var(--line);white-space:nowrap}
@@ -137,7 +147,18 @@ footer{padding:40px 0 60px;border-top:1px solid var(--line);color:var(--ink2);fo
     <div class="card"><h3>Live cameras</h3><p>Every USB camera is picked up automatically and streamed as MJPEG. Cameras can be plugged in after start, and an existing MJPEG camera hub can be relayed instead.</p></div>
     <div class="card"><h3>Both B601 variants</h3><p>B601-RS (RobStride, socketcan) and B601-DM (Damiao), through Seeed's official LeRobot plugins, pinned.</p></div>
     <div class="card"><h3>Safe by default</h3><p>Per-tick step limit, pause on over-temperature, the driver's own safe-zero on disconnect, and an optional access token.</p></div>
-    <div class="card"><h3>aarch64 and x86_64</h3><p>Tested on NVIDIA GB10 (aarch64). CUDA PyTorch is in the image and ready for the training work on the roadmap.</p></div>
+    <div class="card"><h3>aarch64 and x86_64</h3><p>Tested on a Dell Pro Max with GB10 (aarch64). CUDA PyTorch is in the image and ready for the training work on the roadmap.</p></div>
+  </div>
+  <div class="hw">
+    <figure>
+      <a href="https://www.dell.com/en-ca/shop/desktop-computers/spd/dellpromaxwithgb10fcm1253" target="_blank" rel="noopener"><img src="media/dell-pro-max-gb10.png" alt="Front of the Dell Pro Max with GB10: a small black desktop with a hexagonal-mesh front and the Dell logo" width="300" height="105" loading="lazy"></a>
+      <figcaption>Image: <a href="https://www.dell.com/en-ca/shop/desktop-computers/spd/dellpromaxwithgb10fcm1253" target="_blank" rel="noopener">Dell Technologies</a></figcaption>
+    </figure>
+    <div>
+      <h3>Runs on a Dell Pro Max with GB10</h3>
+      <p>The whole stack runs on this desktop next to the arm: the teleop loop, the camera streams and the web page, in one container. The CUDA PyTorch in the image is there for the training and inference stages on the roadmap, which are meant to run on the same machine.</p>
+      <div class="specs"><span>NVIDIA GB10 Grace Blackwell</span><span>128 GB unified memory</span><span>aarch64 · Ubuntu 24.04</span><span>Docker 29 · Compose v5</span></div>
+    </div>
   </div>
   <div class="shot"><img src="media/ui-leader-only.png" alt="Teleop UI: camera tiles, camera settings, arm connection form and joint table" loading="lazy"></div>
   <p class="caption" style="margin-top:8px">The control page (here in leader-only mode, with a second camera not plugged in).</p>
