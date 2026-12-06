@@ -122,7 +122,7 @@ footer{padding:40px 0 60px;border-top:1px solid var(--line);color:var(--ink2);fo
     and your cameras, and serves the control page.</p>
   <div class="grid">
     <div class="card"><h3>One command</h3><p><code>./setup.sh</code> writes <code>.env</code>, checks your hardware, builds and starts the stack. It restarts automatically after a reboot.</p></div>
-    <div class="card"><h3>Teleop in the browser</h3><p>Connect, Start teleop, PAUSE (Space/Esc), Disconnect. Leader and follower joints update live; tracking error stays under a degree.</p></div>
+    <div class="card"><h3>Teleop in the browser</h3><p>Connect, Start teleop, PAUSE (Space/Esc), Disconnect. Leader and follower joint angles side by side, live, with the loop rate (about 50 Hz).</p></div>
     <div class="card"><h3>Live cameras</h3><p>Every USB camera is picked up automatically and streamed as MJPEG. Cameras can be plugged in after start, and an existing MJPEG camera hub can be relayed instead.</p></div>
     <div class="card"><h3>Both B601 variants</h3><p>B601-RS (RobStride, socketcan) and B601-DM (Damiao), through Seeed's official LeRobot plugins, pinned.</p></div>
     <div class="card"><h3>Safe by default</h3><p>Per-tick step limit, pause on over-temperature, the driver's own safe-zero on disconnect, and an optional access token.</p></div>
