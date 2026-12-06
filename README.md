@@ -172,19 +172,32 @@ Logs: `docker compose logs -f teleop`.
     [reBot Arm 102](https://github.com/Seeed-Projects/lerobot-teleoperator-rebot-arm-102) plugins,
     pinned to specific commits.
 
-## Roadmap
+## Roadmap: real and sim
 
-The aim is for this compose file to cover the whole loop for the reBot: collect data, train, evaluate.
+The plan is for the same compose file to run the whole loop on the reBot: collect data, train, run
+inference and compare policies. Every stage has a real-arm track and a simulation track (an Isaac Sim /
+Isaac Lab twin of the B601-RS) that share the LeRobot dataset format. Only teleop and cameras exist today.
 
-- [x] **Teleop and cameras**: one-command setup, browser control, live MJPEG
-- [ ] **Data collection**: record LeRobot datasets from the teleop UI (task prompt, start, stop,
-      discard, episode list, push to the Hub)
-- [ ] **VLA training**: a `train` compose profile to fine-tune SmolVLA, π0.5 and GR00T N1 on the recorded
-      datasets, with live loss curves and checkpoints in the UI
-- [ ] **World-model training**: action-conditioned video world models trained on the same episodes, for
-      imagined rollouts and policy evaluation
-- [ ] **Inference arena**: serve several policies and run them head-to-head on the real arm and in
-      simulation, with success rates and a leaderboard
+```
+ Real B601-RS ─┐                     ┌─ VLA training ─┐
+               ├─ Data collection ───┤                ├─ Inference (real + sim) ─ Arena
+ Isaac Sim twin┘   (LeRobot)         └─ World model ──┘                              │
+        ▲──────────────── failures and new tasks go back into data collection ───────┘
+```
+
+| Stage | Real arm | Simulation | Compose profile | Status |
+|---|---|---|---|---|
+| **Teleop and cameras** | Browser control at about 50 Hz, live MJPEG | – | default | ✅ available |
+| **Data collection** | Record LeRobot datasets from the teleop page (task prompt, start, stop, discard, top and wrist cameras, push to the Hub) | B601-RS twin in Isaac Sim / Isaac Lab, driven by the same leader or by scripted demos with domain randomization; same dataset format | `record`, `sim` | next |
+| **VLA training** | Fine-tune SmolVLA, π0.5 and GR00T N1 on real episodes, with loss curves and checkpoints in the UI | Pre-train or co-train on randomized sim data, then fine-tune on a small real set | `train` | planned |
+| **World-model training** | Action-conditioned video world models on the real episodes | Extra rollouts and ground truth from the twin, used to check predictions | `train` | planned |
+| **Inference** | Policy server driving the real arm through the teleop safety path (step limit, PAUSE, safe zero) | The same server drives the twin, so checkpoints are tried in sim first | `serve` | planned |
+| **Inference arena** | Head-to-head trials with fixed start poses and operator-marked success, with video | Hundreds of randomized episodes per policy with automatic success checks; sim-vs-real comparison; leaderboard | `arena` | planned |
+
+Starting point for sim: an Isaac Lab twin of the B601 already exists outside this repo. It has a
+green-cube pick with scripted demos and domain randomization, leader-driven demos and policy evaluation
+over a socket. [rebot-isaacsim-bridge](https://github.com/kabilankb/rebot-isaacsim-bridge) mirrors a live
+teleop session into Isaac Sim. The plan is to bring these into a compose profile using the B601-RS model.
 
 Ideas and PRs are welcome.
 
