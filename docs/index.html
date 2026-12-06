@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>reBot One Compose: set up the reBot B601 arm with a single docker compose</title>
+<meta name="description" content="Leader-to-follower teleoperation and live cameras for the Seeed reBot B601 arm, from one docker compose up. Built on LeRobot.">
+<meta property="og:title" content="reBot One Compose">
+<meta property="og:description" content="Set up the Seeed reBot B601 arm with a single docker compose: browser teleop and live cameras.">
+<meta property="og:image" content="media/poster.jpg">
+<style>
+:root{
+  --page:#f7f7f5; --surface:#ffffff; --ink:#17181a; --ink2:#5d6168; --line:#e3e4e6; --code:#f0f1f2;
+  --accent:#9bc31a; --accent-ink:#4d6600; --blue:#257de0; --warn:#b26a00;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root{
+  --page:#0e0f10; --surface:#17181a; --ink:#ececec; --ink2:#a0a4aa; --line:#2a2c2f; --code:#1f2124;
+  --accent:#b5dd2b; --accent-ink:#c9ec55; --blue:#4a9af0; --warn:#f0a440;
+}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--page);color:var(--ink);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--blue)}
+.wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+nav{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--page) 88%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;align-items:center;gap:22px;height:56px}
+nav b{font-weight:700;letter-spacing:-.01em}
+nav a{color:var(--ink2);text-decoration:none;font-size:14px}
+nav a:hover{color:var(--ink)}
+nav .gh{margin-left:auto;color:var(--ink);border:1px solid var(--line);padding:6px 12px;border-radius:8px;background:var(--surface)}
+header{padding:64px 0 28px}
+.eyebrow{display:inline-block;font-size:13px;font-weight:600;color:var(--accent-ink);background:color-mix(in srgb,var(--accent) 18%,transparent);padding:4px 10px;border-radius:999px}
+h1{font-size:clamp(34px,5vw,54px);line-height:1.08;letter-spacing:-.025em;margin:18px 0 14px}
+h1 span{color:var(--accent-ink)}
+.lede{font-size:19px;color:var(--ink2);max-width:760px;margin:0}
+.cta{display:flex;gap:12px;flex-wrap:wrap;margin-top:26px}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:11px 18px;border-radius:10px;font-weight:600;text-decoration:none;font-size:15px}
+.btn.primary{background:var(--ink);color:var(--page)}
+.btn.ghost{border:1px solid var(--line);color:var(--ink);background:var(--surface)}
+.video{margin:34px 0 10px;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#000;box-shadow:0 10px 40px rgba(0,0,0,.12)}
+.video video{display:block;width:100%;height:auto}
+.caption{color:var(--ink2);font-size:14px;margin:0 0 10px}
+section{padding:54px 0;border-top:1px solid var(--line)}
+h2{font-size:30px;letter-spacing:-.02em;margin:0 0 8px}
+.sub{color:var(--ink2);margin:0 0 28px;max-width:720px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px 18px 16px}
+.card h3{margin:0 0 6px;font-size:17px}
+.card p{margin:0;color:var(--ink2);font-size:15px}
+.oneliner{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px 20px;font:15px/1.7 var(--mono);overflow-x:auto;margin:26px 0 0}
+.oneliner .c{color:var(--ink2)}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto;font:13.5px/1.6 var(--mono);margin:10px 0 0}
+code{font-family:var(--mono);font-size:.92em;background:var(--code);padding:1px 5px;border-radius:4px}
+pre code{background:none;padding:0}
+ol.steps{list-style:none;padding:0;margin:0;counter-reset:s}
+ol.steps>li{position:relative;padding:0 0 30px 56px;counter-increment:s}
+ol.steps>li::before{content:counter(s);position:absolute;left:0;top:0;width:36px;height:36px;border-radius:50%;background:var(--ink);color:var(--page);display:flex;align-items:center;justify-content:center;font-weight:700}
+ol.steps>li::after{content:"";position:absolute;left:17px;top:42px;bottom:6px;width:2px;background:var(--line)}
+ol.steps>li:last-child::after{display:none}
+ol.steps h3{margin:4px 0 4px;font-size:18px}
+ol.steps p{margin:0;color:var(--ink2)}
+table{width:100%;border-collapse:collapse;font-size:15px;background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--ink2);font-weight:600;background:var(--code)}
+tr:last-child td{border-bottom:0}
+.arch{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px}
+.arch svg{display:block;width:100%;height:auto}
+.arch text{font:13px system-ui,sans-serif;fill:var(--ink)}
+.arch .muted{fill:var(--ink2);font-size:12px}
+.road{display:grid;gap:12px}
+.road .item{display:grid;grid-template-columns:120px 1fr;gap:18px;align-items:start;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;border:1px solid var(--line);white-space:nowrap}
+.tag.done{background:color-mix(in srgb,var(--accent) 22%,transparent);border-color:transparent;color:var(--accent-ink)}
+.tag.next{color:var(--blue);border-color:color-mix(in srgb,var(--blue) 40%,transparent)}
+.tag.plan{color:var(--ink2)}
+.road h3{margin:0 0 4px;font-size:17px}
+.road p{margin:0;color:var(--ink2);font-size:15px}
+.note{border-left:3px solid var(--warn);background:var(--surface);padding:12px 16px;border-radius:0 10px 10px 0;color:var(--ink2);font-size:15px;margin-top:18px}
+.note b{color:var(--ink)}
+.shot{border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-top:22px}
+.shot img{display:block;width:100%;height:auto}
+footer{padding:40px 0 60px;border-top:1px solid var(--line);color:var(--ink2);font-size:14px}
+@media (max-width:640px){.road .item{grid-template-columns:1fr;gap:8px} nav .links{display:none}}
+</style>
+</head>
+<body>
+<nav><div class="wrap">
+  <b>reBot One Compose</b>
+  <span class="links" style="display:flex;gap:20px">
+    <a href="#features">Features</a><a href="#setup">Setup</a><a href="#troubleshooting">Troubleshooting</a><a href="#roadmap">Roadmap</a>
+  </span>
+  <a class="gh" href="https://github.com/kabilankb/rebot-one-compose">GitHub ↗</a>
+</div></nav>
+
+<div class="wrap">
+<header>
+  <span class="eyebrow">Seeed reBot B601 · LeRobot · Docker</span>
+  <h1>Set up the reBot arm with a <span>single compose</span>.</h1>
+  <p class="lede">Leader → follower teleoperation and live camera views in your browser, from one
+    <code>docker compose up</code>. No host Python setup and no driver juggling. The same container is
+    meant to grow into data collection, VLA and world-model training, and an inference arena.</p>
+  <div class="cta">
+    <a class="btn primary" href="#setup">Set it up</a>
+    <a class="btn ghost" href="https://github.com/kabilankb/rebot-one-compose">View on GitHub</a>
+  </div>
+  <div class="video">
+    <video controls muted playsinline loop preload="metadata" poster="media/poster.jpg">
+      <source src="media/demo.mp4" type="video/mp4">
+    </video>
+  </div>
+  <p class="caption">Real recording: the B601-RS follows the reBot Arm 102 leader at about 50 Hz while the
+    UI shows the live camera and leader/follower joint angles. The follower puts a screwdriver into the
+    toolbox.</p>
+  <div class="oneliner"><span class="c"># the whole setup</span><br>git clone --recursive https://github.com/kabilankb/rebot-one-compose.git &amp;&amp; cd rebot-one-compose<br>sudo ./scripts/setup_can.sh &amp;&amp; ./setup.sh<br><span class="c"># → http://&lt;host&gt;:8800</span></div>
+</header>
+</div>
+
+<section id="features"><div class="wrap">
+  <h2>What you get</h2>
+  <p class="sub">One container on host networking. It talks to the CAN bus, the leader's USB serial port
+    and your cameras, and serves the control page.</p>
+  <div class="grid">
+    <div class="card"><h3>One command</h3><p><code>./setup.sh</code> writes <code>.env</code>, checks your hardware, builds and starts the stack. It restarts automatically after a reboot.</p></div>
+    <div class="card"><h3>Teleop in the browser</h3><p>Connect, Start teleop, PAUSE (Space/Esc), Disconnect. Leader and follower joints update live; tracking error stays under a degree.</p></div>
+    <div class="card"><h3>Live cameras</h3><p>Every USB camera is picked up automatically and streamed as MJPEG. Cameras can be plugged in after start, and an existing MJPEG camera hub can be relayed instead.</p></div>
+    <div class="card"><h3>Both B601 variants</h3><p>B601-RS (RobStride, socketcan) and B601-DM (Damiao), through Seeed's official LeRobot plugins, pinned.</p></div>
+    <div class="card"><h3>Safe by default</h3><p>Per-tick step limit, pause on over-temperature, the driver's own safe-zero on disconnect, and an optional access token.</p></div>
+    <div class="card"><h3>aarch64 and x86_64</h3><p>Tested on NVIDIA GB10 (aarch64). CUDA PyTorch is in the image and ready for the training work on the roadmap.</p></div>
+  </div>
+  <div class="shot"><img src="media/ui-leader-only.png" alt="Teleop UI: camera tiles, camera settings, arm connection form and joint table" loading="lazy"></div>
+  <p class="caption" style="margin-top:8px">The control page (here in leader-only mode, with a second camera not plugged in).</p>
+</div></section>
+
+<section id="setup"><div class="wrap">
+  <h2>Setup</h2>
+  <p class="sub">About 15 minutes the first time, most of it the image build.</p>
+  <ol class="steps">
+    <li><h3>Requirements</h3>
+      <p>Linux with Docker Engine and the Compose v2 plugin, with your user in the <code>docker</code> group. A GPU is not needed for teleop. Power the follower (e-stop released), connect the CAN adapter to its bus, and plug in the leader and cameras over USB.</p></li>
+    <li><h3>Clone</h3>
+      <pre><code>git clone --recursive https://github.com/kabilankb/rebot-one-compose.git
+cd rebot-one-compose</code></pre></li>
+    <li><h3>Bring up CAN (B601-RS)</h3>
+      <p>This needs root, so it runs on the host. Repeat it after replugging the adapter.</p>
+      <pre><code>sudo ./scripts/setup_can.sh can0 1000000</code></pre></li>
+    <li><h3>Build and start</h3>
+      <p>Writes <code>.env</code>, reports the serial ports, CAN interfaces, cameras and calibration files it found, then builds and starts the stack.</p>
+      <pre><code>./setup.sh
+# → reBot teleop UI: http://&lt;host&gt;:8800</code></pre></li>
+    <li><h3>Check the motors (optional)</h3>
+      <p>Pings RobStride IDs 1–7 over CAN. Every motor should answer.</p>
+      <pre><code>./scripts/ping_motors.sh can0</code></pre></li>
+    <li><h3>Calibrate (first time only)</h3>
+      <p>Files go to <code>~/.cache/huggingface/lerobot/calibration/</code> on the host and are shared with any existing LeRobot install. Click Disconnect in the UI first.</p>
+      <pre><code>docker compose run --rm teleop lerobot-calibrate \
+  --robot.type=seeed_b601_rs_follower --robot.port=can0 --robot.id=follower1
+
+docker compose run --rm teleop lerobot-calibrate \
+  --teleop.type=rebot_arm_102_leader --teleop.port=/dev/ttyUSB0 --teleop.id=rebot_arm_102_leader</code></pre></li>
+    <li><h3>Teleoperate</h3>
+      <p><b>Connect</b>: torque turns on and the gripper briefly closes to check its zero. Match the leader to the follower roughly, then <b>Start teleop</b>. <b>PAUSE</b> (Space/Esc) holds the arm. <b>Disconnect</b> moves the follower to its zero pose, then turns torque off.</p></li>
+  </ol>
+  <div class="note"><b>Safety:</b> Connect, Start teleop and Disconnect all move the follower, so keep the workspace clear. With no token set, anyone who can reach port 8800 can drive the arm. Set <code>DASHBOARD_TOKEN</code> in <code>.env</code> on shared networks.</div>
+</div></section>
+
+<section id="how"><div class="wrap">
+  <h2>How it works</h2>
+  <p class="sub">One control thread owns the hardware; the web handlers only set flags and read snapshots. Each camera has a capture thread that keeps the newest JPEG for any number of viewers.</p>
+  <div class="arch">
+    <svg viewBox="0 0 960 300" role="img" aria-label="Leader, follower and cameras connect to the container, which serves the browser UI and reads calibration files">
+      <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--ink2)"/></marker></defs>
+      <g fill="none" stroke="var(--line)" stroke-width="1.5">
+        <rect x="20" y="30" width="230" height="58" rx="10" fill="var(--code)"/>
+        <rect x="20" y="121" width="230" height="58" rx="10" fill="var(--code)"/>
+        <rect x="20" y="212" width="230" height="58" rx="10" fill="var(--code)"/>
+        <rect x="350" y="40" width="270" height="220" rx="14" fill="var(--surface)" stroke="var(--accent)" stroke-width="2"/>
+        <rect x="720" y="60" width="220" height="70" rx="10" fill="var(--code)"/>
+        <rect x="720" y="170" width="220" height="70" rx="10" fill="var(--code)"/>
+      </g>
+      <g stroke="var(--ink2)" stroke-width="1.5" fill="none" marker-end="url(#ar)">
+        <path d="M250,59 C300,59 300,110 348,110"/>
+        <path d="M250,150 L348,150" marker-start="url(#ar)"/>
+        <path d="M250,241 C300,241 300,190 348,190"/>
+        <path d="M620,120 C670,120 670,95 718,95" marker-start="url(#ar)"/>
+        <path d="M718,205 C670,205 670,180 622,180"/>
+      </g>
+      <text x="36" y="56" font-weight="600">reBot Arm 102 leader</text><text x="36" y="76" class="muted">USB serial · /dev/ttyUSB0</text>
+      <text x="36" y="147" font-weight="600">B601 follower</text><text x="36" y="167" class="muted">RobStride · CAN can0 · 1 Mbit/s</text>
+      <text x="36" y="238" font-weight="600">USB cameras</text><text x="36" y="258" class="muted">/dev/video* · MJPG</text>
+      <text x="370" y="72" font-weight="700">rebot-one-compose</text>
+      <text x="370" y="92" class="muted">host network · runs as your uid</text>
+      <text x="370" y="128">FastAPI web server</text>
+      <text x="370" y="152">50 Hz leader → follower loop</text>
+      <text x="370" y="176">camera capture threads</text>
+      <text x="370" y="200">LeRobot + Seeed plugins</text>
+      <text x="370" y="224" class="muted">motorbridge 0.6.1 · CUDA PyTorch</text>
+      <text x="736" y="90" font-weight="600">Browser :8800</text><text x="736" y="110" class="muted">controls · joints · MJPEG</text>
+      <text x="736" y="200" font-weight="600">Calibration files</text><text x="736" y="220" class="muted">~/.cache/huggingface/lerobot</text>
+    </svg>
+  </div>
+</div></section>
+
+<section id="troubleshooting"><div class="wrap">
+  <h2>Troubleshooting</h2>
+  <p class="sub">These are the problems we actually hit while setting this up.</p>
+  <table>
+    <tr><th style="width:36%">Symptom</th><th>Cause / fix</th></tr>
+    <tr><td><code>ensure_mode failed: register 10 not received</code></td><td>The follower motors don't answer. Run <code>./scripts/ping_motors.sh</code>. If all motors reply, the <b>follower type is wrong</b> (B601-RS vs B601-DM; a Damiao-only driver gets no reply from RobStride motors). If none reply, check motor power, the e-stop, CAN wiring and termination, and that <code>can0</code> is up at 1 Mbit/s.</td></tr>
+    <tr><td><code>gripper zero-detect: gripper not homed</code></td><td>On connect, the driver closes the gripper and expects it near 0°. Clear anything blocking it, or recalibrate the follower.</td></tr>
+    <tr><td><code>… has no calibration file</code></td><td>Run the calibration step. The ids in the UI must match the calibration file names.</td></tr>
+    <tr><td>Camera tile: <i>cannot open</i></td><td>Another process holds the camera (<code>fuser -v /dev/video0</code>). Stop it, or set <code>CAMERA_HUB</code> if it serves MJPEG.</td></tr>
+    <tr><td><code>can0: DOWN</code></td><td><code>sudo ./scripts/setup_can.sh</code></td></tr>
+    <tr><td>Leader not found</td><td>Check <code>ls /dev/serial/by-id/</code> and pick the port in the UI. Your user needs to be in the <code>dialout</code> group.</td></tr>
+  </table>
+</div></section>
+
+<section id="roadmap"><div class="wrap">
+  <h2>Roadmap</h2>
+  <p class="sub">The aim is for the same compose file to cover the whole loop on the reBot: collect data, train, and evaluate. Only the first item is built; the rest are planned.</p>
+  <div class="road">
+    <div class="item"><span class="tag done">Available</span><div><h3>Teleop and cameras</h3><p>One-command setup, browser control at about 50 Hz, live MJPEG cameras, B601-RS and B601-DM.</p></div></div>
+    <div class="item"><span class="tag next">Next</span><div><h3>Data collection</h3><p>Record LeRobot datasets straight from the teleop page: task prompt, start, stop and discard episodes, episode browser, push to the Hugging Face Hub.</p></div></div>
+    <div class="item"><span class="tag plan">Planned</span><div><h3>VLA training</h3><p>A <code>train</code> compose profile that fine-tunes vision-language-action policies (SmolVLA, π0.5, GR00T N1) on the recorded datasets, with live loss curves and checkpoints in the UI.</p></div></div>
+    <div class="item"><span class="tag plan">Planned</span><div><h3>World-model training</h3><p>Action-conditioned video world models trained on the same episodes, for imagined rollouts and cheaper policy evaluation.</p></div></div>
+    <div class="item"><span class="tag plan">Planned</span><div><h3>Inference arena</h3><p>Serve several policies and run them head-to-head on the real arm and in simulation, with success rates and a leaderboard.</p></div></div>
+  </div>
+</div></section>
+
+<footer><div class="wrap">
+  Built on <a href="https://github.com/huggingface/lerobot">LeRobot</a>, the <a href="https://github.com/Seeed-Projects/lerobot">Seeed LeRobot fork</a>,
+  Seeed's <a href="https://github.com/Seeed-Projects/lerobot-robot-seeed-b601">B601</a> and
+  <a href="https://github.com/Seeed-Projects/lerobot-teleoperator-rebot-arm-102">reBot Arm 102</a> plugins, and
+  <a href="https://pypi.org/project/motorbridge/">motorbridge</a>. MIT licensed ·
+  <a href="https://github.com/kabilankb/rebot-one-compose">github.com/kabilankb/rebot-one-compose</a>
+</div></footer>
+</body>
+</html>

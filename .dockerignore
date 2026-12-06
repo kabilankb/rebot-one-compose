@@ -1,0 +1,8 @@
+*
+!lerobot/pyproject.toml
+!lerobot/setup.py
+!lerobot/README.md
+!lerobot/MANIFEST.in
+!lerobot/LICENSE
+!lerobot/src
+lerobot/src/**/__pycache__

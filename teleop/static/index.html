@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>reBot One Compose · teleop</title>
+<style>
+:root{--page:#f9f9f9;--surface:#fff;--ink:#191919;--ink2:#666;--line:#e4e4e4;--grid:#efefef;
+  --leader:#257de0;--follower:#f47230;--good:#0aac23;--warn:#fbb315;--crit:#dc3c3d;--btn:#191919;--btnink:#fff;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+@media (prefers-color-scheme:dark){:root{--page:#0b0b0b;--surface:#191919;--ink:#efefef;--ink2:#9c9c9c;--line:#2c2c2c;--grid:#262626;
+  --leader:#338ced;--follower:#e76624;--btn:#efefef;--btnink:#0b0b0b}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{display:flex;align-items:center;gap:14px;padding:12px 20px;border-bottom:1px solid var(--line);background:var(--surface)}
+header h1{font-size:17px;margin:0;font-weight:600}
+header .right{margin-left:auto;color:var(--ink2);font-size:12px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 440px;gap:16px;padding:16px 20px;max-width:1700px;margin:0 auto}
+@media (max-width:1100px){main{grid-template-columns:1fr}}
+section{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+h2{font-size:14px;margin:0 0 10px;font-weight:600;display:flex;align-items:center;gap:10px}
+.cams{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:12px}
+.cam{border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#000;position:relative}
+.cam img{display:block;width:100%;aspect-ratio:4/3;object-fit:contain;background:#000}
+.cam .cap{position:absolute;left:0;right:0;bottom:0;display:flex;gap:10px;padding:5px 9px;font-size:12px;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.65))}
+.cam .cap b{font-weight:600}
+.cam .err{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:13px;padding:20px;text-align:center}
+.empty{color:var(--ink2);font-size:13px;padding:30px 0;text-align:center}
+.badge{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:500;padding:2px 9px;border-radius:999px;border:1px solid var(--line)}
+.badge::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--ink2)}
+.badge.good::before{background:var(--good)}.badge.warn::before{background:var(--warn)}.badge.crit::before{background:var(--crit)}
+form{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px}
+label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--ink2)}
+main>div{min-width:0}
+input,select{width:100%;font:13px var(--mono);color:var(--ink);background:var(--page);border:1px solid var(--line);border-radius:6px;padding:6px 8px;min-width:0}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+button{font:600 13px system-ui,sans-serif;border-radius:6px;padding:8px 14px;cursor:pointer;border:1px solid var(--btn);background:var(--btn);color:var(--btnink)}
+button.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+button.go{background:var(--good);border-color:var(--good);color:#fff}
+button.stop{background:var(--crit);border-color:var(--crit);color:#fff;flex:1;font-size:15px;padding:12px}
+button:disabled{opacity:.4;cursor:default}
+.msg{font-size:12px;color:var(--ink2);margin-top:8px;min-height:18px}
+.msg.err{color:var(--crit)}
+table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+th{text-align:left;color:var(--ink2);font-weight:500;font-size:12px;border-bottom:1px solid var(--line);padding:5px 6px}
+td{border-bottom:1px solid var(--grid);padding:5px 6px}
+td.num,th.num{text-align:right;font-family:var(--mono);font-size:12.5px}
+.track{position:relative;height:14px;min-width:110px}
+.track .rail{position:absolute;top:6px;left:0;right:0;height:2px;background:var(--line);border-radius:1px}
+.track .mk{position:absolute;top:1px;width:4px;height:12px;border-radius:2px;margin-left:-2px}
+.key{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--ink2);margin-right:12px}
+.key i{display:inline-block;width:12px;height:4px;border-radius:2px}
+.camcfg td{padding:4px 4px}.camcfg input,.camcfg select{padding:3px 6px;font-size:12px;width:auto}.camcfg input[type=checkbox]{width:auto}
+.stats{display:flex;gap:16px;font-size:12px;color:var(--ink2);margin-top:6px}
+.stats b{color:var(--ink);font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<header><h1>reBot B601 teleop</h1><span class="badge" id="state">…</span><span class="right" id="updated"></span></header>
+<main>
+  <div style="display:grid;gap:16px;align-content:start">
+    <section>
+      <h2>Cameras</h2>
+      <div class="cams" id="cams"></div>
+    </section>
+    <section>
+      <h2>Camera settings</h2>
+      <table class="camcfg"><thead><tr><th>On</th><th>Device</th><th>Name</th><th>Resolution</th><th>FPS</th><th class="num">Live</th></tr></thead><tbody id="camcfg"></tbody></table>
+    </section>
+  </div>
+
+  <div style="display:grid;gap:16px;align-content:start">
+    <section>
+      <h2>Arm</h2>
+      <form id="f">
+        <label>Leader port<select name="leader_port"></select></label>
+        <label>Leader calibration id<input name="leader_id"></label>
+        <label>Follower arm<select name="follower_type"><option value="rs">B601-RS (RobStride)</option><option value="dm">B601-DM (Damiao)</option></select></label>
+        <label>Follower adapter<select name="can_adapter"><option value="socketcan">socketcan (can0)</option><option value="damiao">damiao USB-CAN (serial)</option><option value="">none: leader only</option></select></label>
+        <label>Follower port<select name="follower_port"></select></label>
+        <label>Follower calibration id<input name="follower_id"></label>
+        <label>Max step per tick (deg)<input name="max_relative_target" type="number" step="0.5" min="0.5"></label>
+        <label>Loop rate (Hz)<input name="fps" type="number" min="5" max="200"></label>
+      </form>
+      <div class="btns">
+        <button id="connect">Connect</button>
+        <button id="engage" class="go" disabled>Start teleop</button>
+        <button id="disconnect" class="ghost" disabled>Disconnect</button>
+      </div>
+      <div class="btns"><button id="pause" class="stop" disabled>PAUSE (space)</button></div>
+      <div class="msg" id="msg"></div>
+      <div class="stats"><span>loop <b id="hz">–</b> Hz</span><span>tick <b id="ms">–</b> ms</span></div>
+    </section>
+    <section>
+      <h2>Joints <span style="margin-left:auto"><span class="key"><i style="background:var(--leader)"></i>leader</span><span class="key"><i style="background:var(--follower)"></i>follower</span></span></h2>
+      <table><thead><tr><th>Joint</th><th class="num">Leader °</th><th class="num">Follower °</th><th class="num">Δ</th><th>Range</th></tr></thead><tbody id="joints"></tbody></table>
+      <div class="msg">Connect turns follower torque on and gently closes the gripper to check its zero. Disconnect moves the follower to its zero pose, then turns torque off.</div>
+    </section>
+  </div>
+</main>
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const el = (t, a={}, ...k) => { const e=document.createElement(t); for (const [x,v] of Object.entries(a)) { if (x==="class") e.className=v; else if (x.startsWith("on")) e.addEventListener(x.slice(2),v); else e.setAttribute(x,v);} for (const c of k) e.append(c instanceof Node?c:document.createTextNode(c??"")); return e; };
+let token = localStorage.getItem("rebot_token") || "";
+async function api(path, body) {
+  const h = {"content-type":"application/json"}; if (token) h["x-token"]=token;
+  const r = await fetch(path, body===undefined ? {headers:h} : {method:"POST", headers:h, body:JSON.stringify(body)});
+  if (r.status===401) { token = prompt("Teleop token")||""; localStorage.setItem("rebot_token",token); return api(path, body); }
+  const j = await r.json().catch(()=>({})); if (!r.ok) throw new Error(j.detail||r.statusText); return j;
+}
+const JOINTS = ["shoulder_pan","shoulder_lift","elbow_flex","wrist_flex","wrist_yaw","wrist_roll","gripper"];
+const DEF_LIMITS = {shoulder_pan:[-150,150],shoulder_lift:[-200,1],elbow_flex:[-200,1],wrist_flex:[-80,90],wrist_yaw:[-90,90],wrist_roll:[-90,90],gripper:[-270,0]};
+let formInit = false, camKey = "";
+
+function fillSelect(sel, opts, cur) {
+  const keep = cur ?? sel.value;
+  sel.replaceChildren(...opts.map(o => el("option",{value:o.value},o.label)));
+  if (keep && !opts.some(o=>o.value===keep)) sel.append(el("option",{value:keep},keep+" (not present)"));
+  sel.value = keep || (opts[0]?.value ?? "");
+}
+
+function renderCams(s) {
+  const key = s.cameras.map(c=>c.name+c.path+c.requested).join("|");
+  if (key !== camKey) {  // rebuild tiles only when the camera set changes (keeps streams open)
+    camKey = key;
+    $("#cams").replaceChildren(...(s.cameras.length ? s.cameras.map(c => el("div",{class:"cam","data-name":c.name},
+      el("img",{src:`/stream/${encodeURIComponent(c.name)}.mjpg?t=${Date.now()}`, alt:`camera ${c.name}`}),
+      el("div",{class:"cap"}, el("b",{},c.name), el("span",{"data-st":""},""))))
+      : [el("div",{class:"empty"},"No camera found. Plug in a USB camera; it is picked up automatically.")]));
+  }
+  for (const c of s.cameras) {
+    const tile = document.querySelector(`.cam[data-name="${CSS.escape(c.name)}"]`); if (!tile) continue;
+    tile.querySelector("[data-st]").textContent = `${c.source ? c.source+" "+(c.requested[1]||"") : c.path} · ${c.size[0]}×${c.size[1]} · ${c.fps} fps`;
+    let err = tile.querySelector(".err");
+    const bad = c.error || !c.live || c.fps === 0;
+    if (bad && !err) tile.append(err = el("div",{class:"err"}));
+    if (err) { if (bad) err.textContent = `${c.name}: ${c.error || "no frames"}${c.source ? " (camera not plugged in?)" : ""}`; else err.remove(); }
+  }
+  const body = $("#camcfg");
+  if (document.activeElement && body.contains(document.activeElement)) return;  // don't clobber edits
+  body.replaceChildren(...s.devices.map(d => {
+    const live = s.cameras.find(c=>c.path===d.path);
+    const on = el("input",{type:"checkbox"}); on.checked = !!d.enabled;
+    const name = el("input",{value:d.name||"",size:6});
+    const res = el("select",{}); fillSelect(res, ["320x240","640x480","800x600","1280x720","1920x1080"].map(v=>({value:v,label:v})), `${d.width}x${d.height}`);
+    const fps = el("select",{}); fillSelect(fps, ["15","30","60"].map(v=>({value:v,label:v})), String(d.fps));
+    const save = () => { const [w,h] = res.value.split("x").map(Number);
+      api("/api/cameras", {[d.path]:{enabled:on.checked, name:name.value.trim()||"cam", width:w, height:h, fps:+fps.value}}).then(()=>{camKey="";}).catch(e=>msg(e.message,true)); };
+    for (const x of [on,res,fps]) x.addEventListener("change", save); name.addEventListener("change", save);
+    const hubRes = live?.size?.[0] ? `${live.size[0]}×${live.size[1]}` : "–";
+    return el("tr",{}, el("td",{},on), el("td",{}, d.path, el("div",{style:"font-size:11px;color:var(--ink2)"}, d.hub ? `via camera hub${live?.requested?.[1] ? " · "+live.requested[1] : ""}` : d.label||"")),
+      el("td",{},name), el("td",{}, d.hub ? hubRes : res), el("td",{}, d.hub ? "hub" : fps), el("td",{class:"num"}, live ? (live.error ? "error" : `${live.fps}`) : "off"));
+  }));
+}
+
+function track(lo, hi, vals) {
+  const t = el("div",{class:"track"}, el("div",{class:"rail"}));
+  for (const [v, color] of vals) { if (v==null) continue;
+    const p = Math.min(100, Math.max(0, (v-lo)/(hi-lo)*100));
+    t.append(el("div",{class:"mk",style:`left:${p}%;background:${color}`})); }
+  return t;
+}
+
+function renderArm(s) {
+  const a = s.arm, st = a.state;
+  const [cls,label] = {disconnected:["","Disconnected"],connecting:["warn","Connecting…"],disconnecting:["warn","Disconnecting…"],connected:["good", a.has_follower?"Connected · paused":"Leader only"],
+    teleop:["good","TELEOP ACTIVE"],error:["crit","Error"]}[st] || ["",st];
+  const b = $("#state"); b.className = "badge "+cls; b.textContent = label;
+  const m = $("#msg"); m.className = "msg" + (a.error && (st==="error"||a.errors) ? " err" : "");
+  m.textContent = st==="error" ? a.error : (a.message || "") + (a.error && st!=="disconnected" ? `  ·  last error: ${a.error}` : "");
+  $("#hz").textContent = a.hz || "–"; $("#ms").textContent = a.loop_ms || "–";
+  const connected = st==="connected"||st==="teleop";
+  $("#connect").disabled = !(st==="disconnected"||st==="error");
+  $("#engage").disabled = !(st==="connected" && a.has_follower);
+  $("#pause").disabled = st!=="teleop";
+  $("#disconnect").disabled = !(connected||st==="connecting");
+  for (const x of $("#f").elements) x.disabled = !(st==="disconnected"||st==="error");
+
+  const f = $("#f").elements, cfg = s.settings;
+  const serial = s.ports.map(p=>({value:p.path,label:p.id?`${p.path} (${p.id.replace(/^usb-/,"").slice(0,28)})`:p.path}));
+  const can = s.can.map(c=>({value:c.path,label:`${c.path} (${c.up?"up":"DOWN"})`}));
+  fillSelect(f.leader_port, serial, formInit ? undefined : cfg.leader_port);
+  const adapter = formInit ? f.can_adapter.value : cfg.can_adapter;
+  if (!formInit) { f.can_adapter.value = adapter; for (const k of ["leader_id","follower_id","max_relative_target","fps","follower_type"]) f[k].value = cfg[k] ?? f[k].value; }
+  fillSelect(f.follower_port, adapter==="socketcan" ? can : adapter==="damiao" ? serial : [{value:"",label:"–"}], formInit ? undefined : cfg.follower_port);
+  formInit = true;
+
+  const lim = Object.keys(a.limits||{}).length ? a.limits : DEF_LIMITS;
+  $("#joints").replaceChildren(...JOINTS.map(j => { const L=a.leader[j], F=a.follower[j], [lo,hi]=lim[j]||[-180,180];
+    return el("tr",{}, el("td",{},j), el("td",{class:"num"},L==null?"–":L.toFixed(1)), el("td",{class:"num"},F==null?"–":F.toFixed(1)),
+      el("td",{class:"num"}, L==null||F==null?"–":(L-F).toFixed(1)), el("td",{}, track(lo,hi,[[L,"var(--leader)"],[F,"var(--follower)"]]))); }));
+}
+
+function msg(t, err) { const m=$("#msg"); m.textContent=t; m.className="msg"+(err?" err":""); }
+async function cmd(c, body) { try { await api(`/api/arm/${c}`, body ?? {}); poll(); } catch(e) { msg(e.message, true); } }
+$("#f").elements.can_adapter.addEventListener("change", () => { formInit = true; poll(); });
+$("#connect").onclick = () => { const f = $("#f").elements;
+  if (f.can_adapter.value && !confirm("Connect the follower? Torque turns on (the arm holds its pose) and the gripper closes briefly to check its zero.")) return;
+  cmd("connect", {leader_port:f.leader_port.value, leader_id:f.leader_id.value.trim(), can_adapter:f.can_adapter.value,
+    follower_port:f.follower_port.value, follower_id:f.follower_id.value.trim(), follower_type:f.follower_type.value,
+    max_relative_target:+f.max_relative_target.value, fps:+f.fps.value}); };
+$("#engage").onclick = () => { if (confirm("Start teleop? The follower will move to the leader's pose (rate-limited). Keep the workspace clear.")) cmd("engage"); };
+$("#pause").onclick = () => cmd("pause");
+$("#disconnect").onclick = () => { if (confirm("Disconnect? The follower first moves to its zero pose, then torque turns off. Keep the workspace clear.")) cmd("disconnect"); };
+addEventListener("keydown", e => { if ((e.code==="Space"||e.code==="Escape") && !["INPUT","SELECT","TEXTAREA"].includes(document.activeElement?.tagName)) { e.preventDefault(); cmd("pause"); } });
+
+let busy = false;
+async function poll() { if (busy) return; busy = true;
+  try { const s = await api("/api/status"); renderArm(s); renderCams(s); $("#updated").textContent = location.host + " · " + new Date().toLocaleTimeString(); }
+  catch(e) { $("#updated").textContent = "offline: " + e.message; } finally { busy = false; } }
+poll(); setInterval(poll, 200);
+</script>
+</body>
+</html>

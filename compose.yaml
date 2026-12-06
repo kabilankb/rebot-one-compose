@@ -1,0 +1,52 @@
+# reBot One Compose - teleoperation + live cameras for the Seeed reBot B601 arm.
+#
+#   ./setup.sh                 (first time: writes .env, builds, starts)
+#   docker compose up -d       (afterwards)
+#   ->  http://<host>:${DASHBOARD_PORT:-8800}
+#
+# Host networking gives the container the socketcan interface (can0). /dev is mounted with
+# cgroup rules, not single devices, so the arm and cameras can be plugged in after start.
+name: rebot
+
+services:
+  teleop:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      args:
+        USERNAME: ${RUN_USER:-rebot}
+        UID: ${RUN_UID:-1000}
+        GID: ${RUN_GID:-1000}
+        REPO_DIR: ${REPO_DIR:?run ./setup.sh first (writes .env)}
+    image: rebot-one-compose:latest
+    user: "${RUN_UID:-1000}:${RUN_GID:-1000}"
+    group_add: ["${DIALOUT_GID:-20}", "${VIDEO_GID:-44}"]
+    network_mode: host
+    working_dir: ${REPO_DIR:?run ./setup.sh first (writes .env)}
+    environment:
+      REPO_DIR: ${REPO_DIR:?run ./setup.sh first (writes .env)}
+      HOME: ${HOME_DIR:?run ./setup.sh first (writes .env)}
+      HF_HOME: ${HOME_DIR:?run ./setup.sh first (writes .env)}/.cache/huggingface
+      DASHBOARD_TOKEN: ${DASHBOARD_TOKEN:-}
+      CAMERA_HUB: ${CAMERA_HUB:-}
+    volumes:
+      - ${REPO_DIR:?run ./setup.sh first (writes .env)}:${REPO_DIR:?run ./setup.sh first (writes .env)}
+      # LeRobot calibration files: ~/.cache/huggingface/lerobot/calibration/{robots,teleoperators}
+      - ${HOME_DIR:?run ./setup.sh first (writes .env)}/.cache/huggingface:${HOME_DIR:?run ./setup.sh first (writes .env)}/.cache/huggingface
+      - /dev:/dev
+      - /run/udev:/run/udev:ro
+    device_cgroup_rules:
+      - "c 188:* rmw"   # ttyUSB  (reBot Arm 102 leader, CH340)
+      - "c 166:* rmw"   # ttyACM  (Damiao USB-CAN, B601-DM)
+      - "c 81:* rmw"    # video4linux cameras
+    command: ["python", "-m", "uvicorn", "teleop.app:app", "--host", "0.0.0.0", "--port", "${DASHBOARD_PORT:-8800}", "--log-level", "warning"]
+    restart: unless-stopped
+    stop_grace_period: 20s
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:${DASHBOARD_PORT:-8800}/healthz',timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    logging:
+      driver: json-file
+      options: {max-size: "20m", max-file: "3"}
