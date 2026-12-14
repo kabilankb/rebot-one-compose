@@ -231,6 +231,12 @@ GR00T's ReplayPolicy over the same ZMQ path.
   with the gripper's path. The Data tab shows the recorded pose at the playback cursor. The model is Seeed
   Studio's B601-RS URDF, simplified by `scripts/build_robot3d_asset.py` (licence in
   `teleop/static/robot3d/NOTICE.txt`). The gripper opening is approximate.
+- **LeRobot-trained checkpoints.** If you fine-tune GR00T N1.7 with LeRobot (`lerobot-train --policy.type=groot`)
+  on the dashboard's recordings, run `gr00t/lerobot_server.py` on that GPU machine with the same Python. It
+  lists the checkpoints on the Policy tab and serves them over the same protocol; Thor keeps the cameras and
+  the arm. `--selftest <run>/<step> --episode N` checks a checkpoint against a recording first.
+- **Three steps on the Policy tab.** Step 0 replays a held-out recording against the checkpoint in 3D (files in
+  `teleop/static/val/`), Step 1 simulates on the live cameras without moving the arm, Step 2 runs on the arm.
 - **Disk.** A checkpoint is about 12.6 GB without optimizer state (fp32 weights). Thor needs that much
   free space for each checkpoint you copy to it.
 - **Network.** The agents have no login unless `AGENT_TOKEN` is set. Keep port 8810 on a trusted LAN.

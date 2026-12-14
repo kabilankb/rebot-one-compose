@@ -311,9 +311,9 @@ docker compose run --rm teleop lerobot-calibrate \
       <text x="756" y="108">launch_finetune.py</text>
       <text x="756" y="128" class="muted">128 GB unified · ~70 GB at batch 32</text>
       <text x="756" y="186" font-weight="700">RTX PRO 6000 Blackwell</text>
-      <text x="756" y="206" class="muted">gr00t image + agent :8810</text>
-      <text x="756" y="228">launch_finetune.py</text>
-      <text x="756" y="248" class="muted">96 GB · fastest trainer</text>
+      <text x="756" y="206" class="muted">LeRobot GR00T + server :8810</text>
+      <text x="756" y="228">lerobot-train · policy :5555</text>
+      <text x="756" y="248" class="muted">96 GB · 1.1 steps/s at batch 64</text>
       <text x="756" y="306" font-weight="600">more GPU machines</text>
       <text x="756" y="326" class="muted">one agent each, listed in</text>
       <text x="756" y="344" class="muted">the Train tab</text>
@@ -341,11 +341,23 @@ AGENT_NAME=rtx6000 GR00T_IMAGE=gr00t docker compose -f gr00t/compose.yaml up -d 
       <p style="margin-top:8px">The backbone <code>nvidia/Cosmos-Reason2-2B</code> is gated on Hugging Face: request access, then pass <code>HF_TOKEN</code>. List the agents on the Train tab (<code>gb10=http://&lt;ip&gt;:8810</code>).</p></li>
     <li><h3>Fine-tune from the Train tab</h3><p>Pick a machine and a dataset. The agent downloads the dataset from the dashboard, converts LeRobot v3 → GR00T's v2 layout, writes <code>modality.json</code>, and turns the leader-frame actions into motor degrees so they match the state (relative arm actions need that). It then runs <code>launch_finetune.py</code> as <code>NEW_EMBODIMENT</code>. Loss, step, ETA, GPU memory and the log stream to the laptop.</p></li>
     <li><h3>Check, then send to Thor</h3><p>“Open-loop eval” runs GR00T's <code>open_loop_eval.py</code> on episode 0 (the error should fall from checkpoint to checkpoint). “Send to Thor” copies the checkpoint without optimizer state.</p></li>
-    <li><h3>Serve on Thor and run</h3><p>Policy tab: start the server on Thor and type the task. Try a <b>dry run</b> first: it predicts chunks and plots them against the current pose without moving the arm. Then <b>Run on arm</b>. The arm moves slowly to the first predicted pose, then follows each chunk at 30 Hz while the next chunk is computed. Space or STOP ends the run.</p></li>
+    <li><h3>Check in 3D, simulate, then run</h3><p>The Policy tab walks through three steps. <b>Step 0</b> replays a recording the model never saw, in 3D: the solid arm is what the operator did, the blue ghost is what the checkpoint predicted. <b>Step 1</b> runs the model on the live cameras and joint readings and shows each predicted chunk as a ghost arm with the gripper's path; nothing is sent to the arm. <b>Step 2</b> runs on the real arm: it moves slowly to the first predicted pose, then follows each chunk at 30 Hz while the next one is computed. Every target is limited per tick, runs have a time limit, and STOP or the space bar ends them.</p></li>
   </ol>
 
-  <div class="shot"><img src="media/ui-policy-dryrun.jpg" alt="Policy tab during a dry run: wrist and front cameras, task, camera mapping, and per-joint plots of the predicted chunk against the current pose" width="1200" height="1000" loading="lazy"></div>
-  <p class="caption" style="margin-top:8px">Policy tab, dry run on Thor: GR00T's ReplayPolicy serves a recorded episode over the same ZMQ path as a model. Blue is the predicted chunk and orange is the pose when it was predicted. The arm doesn't move.</p>
+  <div class="shot"><img src="media/ui-policy-3d.jpg" alt="Policy tab: checkpoints on the RTX PRO 6000, the two cameras, and the 3D arm with the last predicted chunk as a blue ghost" width="1200" height="1000" loading="lazy"></div>
+  <p class="caption" style="margin-top:8px">Policy tab on Thor. Left: the machine serving the model and its checkpoints. Right: the three steps, the live cameras, and the arm in 3D with the newest predicted chunk as a blue ghost.</p>
+  <div class="shot"><img src="media/ui-checkpoint-3d.jpg" alt="3D replay of a held-out episode: the recorded arm pose with the checkpoint's predicted pose as a blue ghost, and per-joint differences in degrees" width="1200" height="775" loading="lazy"></div>
+  <p class="caption" style="margin-top:8px">Step 0, offline check. Held-out episode 65 at 10.0 s: recorded pose (solid) against the step-3,000 checkpoint's prediction (ghost), with the per-joint difference.</p>
+  <div class="shot"><img src="media/ui-data-3d.jpg" alt="Data tab: an episode's two camera videos, the arm's recorded pose in 3D at the playback cursor, and per-joint action and state plots" width="1200" height="1072" loading="lazy"></div>
+  <p class="caption" style="margin-top:8px">Data tab: the recorded arm pose follows the playback cursor. The 3D model is Seeed Studio's B601-RS URDF (MIT licence), simplified from 732,000 to 90,000 triangles so it loads from the robot over the LAN.</p>
+
+  <h3 style="margin:34px 0 10px;font-size:20px">Second route: train with LeRobot, serve from the workstation</h3>
+  <p>If you fine-tune GR00T N1.7 with LeRobot (<code>lerobot-train --policy.type=groot</code>) on the dashboard's recordings, <code>gr00t/lerobot_server.py</code> serves that checkpoint to the same Policy tab. Thor still reads the cameras and drives the arm; the model runs on the workstation's GPU over the LAN.</p>
+<pre><code># on the GPU workstation, with the Python of the LeRobot checkout that trained the model
+RUNS_DIR=~/rebot-gr00t/lr-runs AGENT_NAME=rtx6000 python gr00t/lerobot_server.py
+# offline check against a recording, through the same code path the robot uses
+python gr00t/lerobot_server.py --selftest rebot70/003000 --episode 65</code></pre>
+  <p style="margin-top:8px">Add it on the Train tab as <code>rtx6000=http://&lt;ip&gt;:8810</code>, pick it under “Serve on”, and start the server.</p>
   <h3 style="margin:24px 0 10px;font-size:20px">Status</h3>
   <table id="gstatus">
     <tr><th style="width:44%">Step</th><th>Result</th></tr>
@@ -357,9 +369,14 @@ AGENT_NAME=rtx6000 GR00T_IMAGE=gr00t docker compose -f gr00t/compose.yaml up -d 
     <tr><td>Checkpoint GB10 → Thor (“Send to Thor”)</td><td><span class="tag done">verified</span> 12.6 GB over Thor's Wi-Fi in about 30 min; use wired Ethernet if you can</td></tr>
     <tr><td>Recording on the real arm from the dashboard</td><td><span class="tag done">verified</span> 9 episodes, 7,849 frames, 2 cameras. After conversion, action and state correlate at ≥ 0.99 on every arm joint (median gap 0.3–1.7°)</td></tr>
     <tr><td>Policy runner dry run on the real arm (ReplayPolicy over GR00T's ZMQ server)</td><td><span class="tag done">verified</span> chunks arrive, plots and camera mapping work, no command reaches the arm</td></tr>
-    <tr><td>“Run on arm” (closed loop with a trained model)</td><td><span class="tag next">next</span> not run yet: needs a model trained on your demonstrations</td></tr>
-    <tr><td>RTX PRO 6000 Blackwell trainer</td><td><span class="tag plan">not run yet</span> same compose file with the x86 <code>gr00t</code> image</td></tr>
-    <tr><td>A policy trained on real B601 demonstrations</td><td><span class="tag next">next</span> record 30–100+ episodes of one task, fine-tune (2,000+ steps), open-loop eval, dry run, then run</td></tr>
+    <tr><td>Recording 70 episodes of one task (“pick up the power drive and place in tool box”)</td><td><span class="tag done">verified</span> 41,225 frames, about 23 minutes, 2 cameras</td></tr>
+    <tr><td>LeRobot GR00T N1.7 fine-tune on the RTX PRO 6000 Blackwell</td><td><span class="tag done">verified</span> 3,000 steps at batch 64 in 46 min (1.1 steps/s, about 43 GB of GPU memory), 65 episodes for training and 5 held out</td></tr>
+    <tr><td>Held-out check of that model (16-step chunks, 5 unseen episodes)</td><td><span class="tag next">weak</span> 3.5° mean error, against 3.3° for holding the last command (4.6° at step 1,000). One hour of training is not enough yet</td></tr>
+    <tr><td>Workstation policy server (<code>lerobot_server.py</code>) driving the Policy tab</td><td><span class="tag done">verified</span> self-test reproduces the held-out number; Thor cameras → RTX → chunk in 144 ms; loads in 11 s</td></tr>
+    <tr><td>3D arm view: Policy tab, Data tab, checkpoint replay</td><td><span class="tag done">verified</span> in the dashboard; WebGL2, no external libraries</td></tr>
+    <tr><td>“Run on the real arm” (closed loop)</td><td><span class="tag next">first run</span> one 40 s run from the dashboard: 119 chunks at 165 ms with the workstation-served model. Task success not measured yet</td></tr>
+    <tr><td>Isaac-GR00T trainer agent on the RTX PRO 6000 (Train tab)</td><td><span class="tag plan">not run yet</span> same compose file with the x86 <code>gr00t</code> image; the LeRobot route above is what ran there</td></tr>
+    <tr><td>A policy that completes the task on the real arm</td><td><span class="tag next">next</span> train longer (10,000+ steps), re-check on held-out episodes until it clearly beats holding still, then simulate and run</td></tr>
   </table>
   <div class="note"><b>Safety.</b> A learned policy can move the arm anywhere its joint limits allow. Keep the workspace clear and a hand near STOP. Start with a dry run and a short time limit, and lower “max change per tick” for the first runs. Agents have no login unless you set <code>AGENT_TOKEN</code>: keep port 8810 on a trusted network.</div>
 </div></section>
