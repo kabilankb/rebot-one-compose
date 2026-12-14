@@ -104,6 +104,15 @@ pre.log{background:var(--page);border:1px solid var(--line);border-radius:8px;pa
 .plots{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:8px;margin-top:8px}.plots img{width:100%;border:1px solid var(--line);border-radius:6px;background:#fff}
 textarea{width:100%;font:12px var(--mono);color:var(--ink);background:var(--page);border:1px solid var(--line);border-radius:6px;padding:6px 8px}
 .minicams{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}.minicams img{width:100%;aspect-ratio:4/3;object-fit:contain;background:#000;border-radius:6px}
+.runview{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:12px;align-items:start;margin-bottom:10px}
+.runview .minicams{grid-template-columns:1fr;margin:0}.runview .minicams:empty{display:none}.runview:has(.minicams:empty){grid-template-columns:1fr}.runview .r3d canvas{max-height:460px}.runview .r3d{margin:0}.runview .r3d canvas{height:auto;aspect-ratio:11/10}
+@media (max-width:1100px){.runview{grid-template-columns:1fr}.runview .minicams{grid-template-columns:1fr 1fr}}
+.steps3{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px;padding:0;list-style:none}
+.steps3 li{flex:1;min-width:170px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:12px;color:var(--ink2)}
+.steps3 li b{display:block;color:var(--ink);font-size:13px}.steps3 li.on{border-color:var(--leader);box-shadow:inset 0 3px 0 var(--leader)}
+details.fold>summary{cursor:pointer;font-weight:600;font-size:15px;list-style:none;display:flex;align-items:center;gap:8px}
+details.fold>summary::before{content:"▸";color:var(--ink2)}details.fold[open]>summary::before{content:"▾"}
+details.fold>summary span{font-weight:400;font-size:12px;color:var(--ink2);margin-left:auto}
 .r3d{margin-top:10px}.r3d canvas{width:100%;height:380px;display:block;border:1px solid var(--line);border-radius:8px;background:var(--page);touch-action:none;cursor:grab}
 .r3d .keys{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;margin-top:6px}
 </style>
@@ -282,14 +291,25 @@ textarea{width:100%;font:12px var(--mono);color:var(--ink);background:var(--page
   </div>
   <div style="display:grid;gap:16px;align-content:start;min-width:0">
     <section id="rpl3d" hidden>
-      <h2>Step 0 · Offline check: checkpoint vs a recording, in 3D</h2>
-      <div class="note" style="margin-top:0">Replays an episode the model did not train on. Solid arm: what the operator did. Blue ghost: what the checkpoint predicted. Nothing here moves the robot.</div>
-      <label style="margin-top:6px">Checkpoint replay<select id="rplsel"></select></label>
-      <iframe id="rplframe" title="Checkpoint replay in 3D" style="width:100%;height:760px;border:1px solid var(--line);border-radius:8px;margin-top:8px;background:var(--page)" loading="lazy"></iframe>
+      <details class="fold" id="rplfold">
+        <summary>Step 0 · Offline check: checkpoint vs a recording, in 3D <span>nothing here moves the robot</span></summary>
+        <div class="note">Replays an episode the model did not train on. Solid arm: what the operator did. Blue ghost: what the checkpoint predicted.</div>
+        <label style="margin-top:6px">Checkpoint replay<select id="rplsel"></select></label>
+        <iframe id="rplframe" title="Checkpoint replay in 3D" style="width:100%;height:700px;border:1px solid var(--line);border-radius:8px;margin-top:8px;background:var(--page)"></iframe>
+      </details>
     </section>
     <section>
       <h2>Run on the arm <span class="badge" id="polbadge" style="margin-left:auto">idle</span></h2>
-      <div class="minicams" id="pcams"></div>
+      <ol class="steps3" id="psteps">
+        <li data-k="0"><b>0 · Offline check</b>checkpoint vs a recording</li>
+        <li data-k="1"><b>1 · Simulate in 3D</b>live cameras, arm stays still</li>
+        <li data-k="2"><b>2 · Real arm</b>slow approach, limits, STOP</li>
+      </ol>
+      <div class="runview">
+        <div class="minicams" id="pcams"></div>
+        <div class="r3d"><canvas id="p3d" role="img" aria-label="3D view of the arm: its pose now, and the predicted chunk as a blue ghost"></canvas>
+        <div class="keys"><span class="key"><i style="background:#bdd938"></i>arm now</span><span class="key"><i style="background:var(--leader)"></i>predicted chunk: ghost arm and gripper path</span><span class="note" id="p3dnote" style="margin:0">Drag to rotate, scroll to zoom, double-click to reset.</span></div></div>
+      </div>
       <form id="pf">
         <label class="wide">Task instruction<input name="task" placeholder="Pick up the cube and place it in the box"></label>
         <div class="camchk" id="pcammap"></div>
@@ -304,8 +324,6 @@ textarea{width:100%;font:12px var(--mono);color:var(--ink);background:var(--page
       <div class="btns"><button id="pstop" class="stop">STOP (space)</button></div>
       <div class="msg" id="pmsg"></div>
       <div class="kv" id="pkv"></div>
-      <div class="r3d"><canvas id="p3d" role="img" aria-label="3D view of the arm: its pose now, and the predicted chunk as a blue ghost"></canvas>
-        <div class="keys"><span class="key"><i style="background:#bdd938"></i>arm now</span><span class="key"><i style="background:var(--leader)"></i>predicted chunk: ghost arm and gripper path</span><span class="note" id="p3dnote" style="margin:0">Drag to rotate, scroll to zoom, double-click to reset.</span></div></div>
       <div class="charts" id="pcharts"></div>
       <div id="pkey" hidden style="margin-top:6px"><span class="key"><i style="background:var(--leader)"></i>predicted chunk (command)</span><span class="key"><i style="background:var(--follower)"></i>state when predicted</span></div>
       <div class="note"><b>Step 1</b> runs the model on the live cameras and joint readings and shows each predicted chunk on the 3D arm and the plots; no command is sent. When the ghost arm heads where you expect, use <b>Step 2</b>. The follower must be connected and holding (Operate tab), with teleop paused. The arm first moves slowly to the first predicted pose, then follows each chunk at the dataset rate while the next one is computed. Every target is limited per tick and by the follower's own limits. Space, STOP or PAUSE end the run; the follower then holds.</div>
@@ -828,15 +846,18 @@ $("#prun").onclick = async () => {
 $("#pstop").onclick = async () => { const on = last?.policy?.active; await api("/api/policy/stop", {}).catch(() => {}); if (on) cmd("pause"); };
 
 let pPredKey = "", p3dKey = null;
+const rplSrc = () => "/static/checkpoint3d.html?embed=1&src=" + encodeURIComponent($("#rplsel").value);
+function rplShow() { if ($("#rplfold").open && $("#rplsel").value && !$("#rplframe").src.endsWith(rplSrc())) $("#rplframe").src = rplSrc(); }
 async function loadReplays() { try { const r = (await api("/api/replays")).replays; $("#rpl3d").hidden = !r.length; if (!r.length) return;
-    const sel = $("#rplsel"), keep = sel.value; sel.replaceChildren(...r.map(x => el("option", {value: x.file}, x.label))); if (r.some(x => x.file === keep)) sel.value = keep;
-    const want = "/static/checkpoint3d.html?embed=1&src=" + encodeURIComponent(sel.value); if (!$("#rplframe").src.endsWith(want)) $("#rplframe").src = want; } catch (e) {} }
-$("#rplsel").onchange = () => { $("#rplframe").src = "/static/checkpoint3d.html?embed=1&src=" + encodeURIComponent($("#rplsel").value); };
+    const sel = $("#rplsel"), keep = sel.value; sel.replaceChildren(...r.map(x => el("option", {value: x.file}, x.label))); if (r.some(x => x.file === keep)) sel.value = keep; rplShow(); } catch (e) {} }
+$("#rplsel").onchange = rplShow; $("#rplfold").addEventListener("toggle", rplShow);
 function renderPolicyLive(s) {
   if (TAB !== "policy") return;
   const p = s.policy, a = s.arm;
   if (!P.formInit && s.settings?.policy) { P.formInit = true; const sp = s.settings.policy;
     for (const k of ["task", "execution_horizon", "max_s", "max_step_deg"]) $(`#pf [name=${k}]`).value = sp[k] ?? ""; }
+  const stepNow = p.active ? (p.dry_run ? "1" : "2") : $("#rplfold")?.open ? "0" : "";
+  for (const li of $("#psteps").children) li.classList.toggle("on", li.dataset.k === stepNow);
   const b = $("#polbadge"); b.textContent = p.active ? (p.dry_run ? "dry run" : p.phase) : "idle"; b.className = "badge " + (p.active ? (p.dry_run ? "warn" : "good") : "");
   const ready = a.state === "connected" && a.has_follower && P.srv?.ready;
   $("#prun").disabled = $("#pdry").disabled = p.active || !ready;
