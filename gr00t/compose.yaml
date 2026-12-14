@@ -1,0 +1,27 @@
+# rebot-gr00t trainer: one per GPU machine (GB10, RTX PRO 6000 workstation, laptop…).
+#   1. build the official GR00T image from github.com/NVIDIA/Isaac-GR00T (see Dockerfile.agent)
+#   2. AGENT_NAME=gb10 GR00T_IMAGE=gr00t-spark docker compose -f gr00t/compose.yaml up -d --build
+#   3. add  gb10=http://<this-machine>:8810  on the dashboard's Train tab (Edit)
+# The agent has no login by default: keep port 8810 on a trusted LAN, or set AGENT_TOKEN.
+services:
+  trainer:
+    build:
+      context: .
+      dockerfile: Dockerfile.agent
+      args:
+        GR00T_IMAGE: ${GR00T_IMAGE:-gr00t-spark}
+    image: rebot-gr00t-agent:${GR00T_IMAGE:-gr00t-spark}
+    network_mode: host
+    ipc: host
+    ulimits: {memlock: -1, stack: 67108864}
+    gpus: all
+    environment:
+      AGENT_NAME: ${AGENT_NAME:-trainer}
+      AGENT_PORT: ${AGENT_PORT:-8810}
+      AGENT_TOKEN: ${AGENT_TOKEN:-}
+      HF_HOME: /hf
+      HF_TOKEN: ${HF_TOKEN:-}
+    volumes:
+      - ${AGENT_DATA:-${HOME}/rebot-gr00t/data}:/data
+      - ${HF_CACHE:-${HOME}/rebot-gr00t/hf}:/hf   # own cache: the container runs as root
+    restart: unless-stopped

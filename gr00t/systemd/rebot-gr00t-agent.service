@@ -1,0 +1,23 @@
+# systemd --user unit for the rebot-gr00t agent on a bare-metal GR00T install (Jetson Thor).
+#   cp gr00t/systemd/rebot-gr00t-agent.service ~/.config/systemd/user/ && systemctl --user enable --now rebot-gr00t-agent
+#   loginctl enable-linger $USER   # keep it running without a login session
+[Unit]
+Description=rebot-gr00t agent (GR00T N1.7 train/serve for the reBot dashboard)
+After=network-online.target
+
+[Service]
+Environment=AGENT_NAME=thor
+Environment=AGENT_HOST=127.0.0.1
+Environment=AGENT_PORT=8810
+Environment=SERVE_HOST=127.0.0.1
+Environment=AGENT_HOME=%h/rebot-gr00t
+Environment=GR00T_DIR=%h/rebot-gr00t/Isaac-GR00T
+Environment=HF_HOME=%h/.cache/huggingface
+# serve from the local cache only (the backbone nvidia/Cosmos-Reason2-2B is gated); remove to download
+Environment=HF_HUB_OFFLINE=1
+ExecStart=%h/rebot-gr00t/venv/bin/python %h/rebot-one-compose/gr00t/agent.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

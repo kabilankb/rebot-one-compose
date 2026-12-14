@@ -1,0 +1,13 @@
+# rebot-gr00t agent on top of an official GR00T N1.7 image, built from the Isaac-GR00T repo:
+#   GB10 / DGX Spark:          bash docker/build.sh --profile=spark   -> gr00t-spark
+#   x86 GPU (RTX PRO 6000 …):  bash docker/build.sh                   -> gr00t
+ARG GR00T_IMAGE=gr00t-spark
+FROM ${GR00T_IMAGE}
+# uv lives in /root/.local/bin in NVIDIA's images; the venv has no pip
+RUN UV=$(command -v uv || echo /root/.local/bin/uv) \
+ && $UV pip install --python /opt/gr00t-venv/bin/python "fastapi>=0.110" "uvicorn[standard]>=0.29" jsonlines
+COPY agent.py /opt/rebot/agent.py
+COPY lerobot_shim /opt/rebot/lerobot_shim
+ENV GR00T_DIR=/workspace AGENT_HOME=/data GR00T_PYTHON=/opt/gr00t-venv/bin/python PYTHONUNBUFFERED=1
+WORKDIR /workspace
+CMD ["/opt/gr00t-venv/bin/python", "/opt/rebot/agent.py"]

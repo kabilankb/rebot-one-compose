@@ -4,23 +4,32 @@
   - arm: reBot Arm 102 leader -> B601 follower loop, with leader-only (no follower) mode for checking
   - record: LeRobot v3 datasets from the live loop (teleop/recorder.py); replay an episode on the follower
   - data: browse datasets, play episode videos with joint plots
+  - train: GR00T N1.7 fine-tuning on GPU machines running the rebot-gr00t agent (gr00t/agent.py)
+  - policy: a GR00T policy server (on Thor or a trainer) drives the follower (teleop/policy.py)
 
 Hardware calls all happen on one control thread; HTTP handlers only set flags and read snapshots.
 """
 
 import glob
+import io
 import json
 import logging
 import os
 import secrets
+import tarfile
 import threading
 import time
+import urllib.error
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from urllib.parse import urlparse
 
 import cv2
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, Response, StreamingResponse
 
+from . import policy as pol
 from . import recorder as rec
 
 log = logging.getLogger("teleop")
@@ -44,6 +53,12 @@ DEFAULTS = {
     "record": {"repo_id": "local/rebot_demo", "task": "", "num_episodes": 10, "episode_s": 30, "reset_s": 15,
                "fps": 30, "cameras": []},
     "cameras": {},  # path -> {"enabled": bool, "width": int, "height": int, "fps": int, "name": str}
+    # GPU machines running gr00t/agent.py; "thor" (the robot computer) serves the policy
+    "trainers": [{"name": n.strip(), "url": u.strip()} for n, u in
+                 (x.split("=", 1) for x in os.environ.get("TRAINERS", "thor=http://127.0.0.1:8810").split(",")
+                  if "=" in x)],
+    "policy": {"agent": "thor", "task": "", "execution_horizon": 16, "max_s": 120, "max_step_deg": 4.0,
+               "camera_map": {}},
 }
 
 
@@ -290,6 +305,7 @@ class Arm:
         self.raw_obs: dict = {}  # follower observation as returned by get_observation (motor frame)
         self.obs_time = 0.0
         self.replay: dict | None = None  # {"actions", "fps", "phase", "t0", "start", "i", "label", "approach_s"}
+        self.policy = None  # PolicyRunner, set once created
         self._cmd: str | None = None
         self._lock = threading.Lock()
         threading.Thread(target=self._run, daemon=True, name="arm").start()
@@ -304,17 +320,21 @@ class Arm:
             elif cmd == "engage":
                 if self.follower is None:
                     raise HTTPException(409, "no follower connected")
-                if self.replay:
-                    raise HTTPException(409, "a replay is running: pause it first")
+                if self.replay or self._policy_on():
+                    raise HTTPException(409, "a replay or policy is running: pause it first")
                 self.engaged = True
             elif cmd == "pause":
                 self.engaged = False
                 self.replay = None
+                if self.policy:
+                    self.policy.stop("paused")
             elif cmd == "disconnect":
                 self.engaged = False
                 self.replay = None
+                if self.policy:
+                    self.policy.stop("disconnected")
             elif cmd == "replay":
-                if self.follower is None or self.state not in ("connected",):
+                if self.follower is None or self.state not in ("connected",) or self._policy_on():
                     raise HTTPException(409, "connect the follower and pause teleop before replaying")
                 actions = (cfg or {}).get("actions") or []
                 start = {f"{j}.pos": v for j, v in self.follower_pos.items()}
@@ -327,6 +347,9 @@ class Arm:
                                "approach_s": min(8.0, max(1.0, dist / 25.0))}
                 return
             self._cmd = cmd
+
+    def _policy_on(self) -> bool:
+        return bool(self.policy and self.policy.active)
 
     # --- runs on the control thread only
     def _connect(self):
@@ -422,6 +445,11 @@ class Arm:
                         if target is not None:
                             sent = self.follower.send_action(target)
                             self.sent = {k.removesuffix(".pos"): float(v) for k, v in sent.items()}
+                    elif self._policy_on():
+                        target = self.policy.next_target()
+                        if target is not None:
+                            sent = self.follower.send_action(target)
+                            self.sent = {k.removesuffix(".pos"): float(v) for k, v in sent.items()}
                     obs = self.follower.get_observation()
                     self.raw_obs, self.obs_time = dict(obs), time.time()
                     # motor frame -> leader frame (send_action multiplies by joint_directions)
@@ -432,13 +460,17 @@ class Arm:
                             d = self.directions.get(j) or 1.0
                             self.follower_pos[j] = float(v) / d
                 r = self.replay
-                self.state = "teleop" if self.engaged else "replay" if r else "connected"
+                pon = self._policy_on()
+                self.state = "teleop" if self.engaged else "replay" if r else "policy" if pon else "connected"
                 self.message = ("follower following leader" if self.engaged else
+                                f"policy: {self.policy.message}" if pon else
                                 (f"replay {r['label']}: moving to the start pose" if r["phase"] == "approach" else
                                  f"replay {r['label']}: frame {r['i'] + 1}/{len(r['actions'])}") if r else
                                 "follower holding" if self.follower else "leader only (no follower)")
                 self.errors = max(0, self.errors - 1)
             except BaseException as e:  # noqa: BLE001  (overheat is raised as KeyboardInterrupt)
+                if self.policy:
+                    self.policy.stop(f"stopped: arm error {type(e).__name__}")
                 if isinstance(e, KeyboardInterrupt):
                     self.engaged = False
                     self.replay = None
@@ -493,6 +525,8 @@ def find_camera(name: str):
 
 
 recorder = rec.Recorder(arm, find_camera)
+policy = pol.PolicyRunner(arm, find_camera)
+arm.policy = policy
 
 # ====================================================================== http
 app = FastAPI(title="reBot teleop")
@@ -535,11 +569,11 @@ def healthz():
 
 @app.get("/api/status")
 def status():
-    return {"arm": arm.info(), "recorder": recorder.info(), "disk_free_gb": round(rec.disk_free_gb(), 1),
+    return {"arm": arm.info(), "recorder": recorder.info(), "policy": policy.info(), "disk_free_gb": round(rec.disk_free_gb(), 1),
             "ports": serial_ports(), "can": can_interfaces(),
             "cameras": [c.info() for c in sorted(cameras.values(), key=lambda c: c.path)],
             "devices": camera_devices(),
-            "settings": {k: v for k, v in settings.items() if k != "cameras"},
+            "settings": {k: v for k, v in settings.items() if k not in ("cameras", "trainers")},
             "token_required": bool(TOKEN), "time": time.time()}
 
 
@@ -681,6 +715,186 @@ def dataset_file(owner: str, name: str, path: str):
     if not str(f).startswith(str(root / "videos") + "/") or f.suffix != ".mp4" or not f.is_file():
         raise HTTPException(404)
     return FileResponse(f, media_type="video/mp4")
+
+
+# ====================================================================== GR00T: train + policy
+def _follower_directions() -> dict:
+    """joint_directions of the configured follower (leader frame -> motor degrees)."""
+    if arm.directions:
+        return dict(arm.directions)
+    from lerobot_robot_seeed_b601 import SeeedB601DMFollowerConfig, SeeedB601RSFollowerConfig
+
+    Cfg = SeeedB601RSFollowerConfig if settings.get("follower_type", "rs") == "rs" else SeeedB601DMFollowerConfig
+    return dict(Cfg(port="x").joint_directions)
+
+
+@app.get("/api/datasets/{owner}/{name}/export")
+def dataset_export(owner: str, name: str, request: Request):
+    """The whole v3 dataset as a tar stream, plus meta/rebot_frame.json, for a GR00T agent."""
+    check_token(request)
+    repo_id = _repo(owner, name)
+    if recorder.active and recorder.cfg.get("repo_id") == repo_id:
+        raise HTTPException(409, "this dataset is being recorded")
+    root = rec.dataset_root(repo_id)
+    if not (root / "meta" / "info.json").is_file():
+        raise HTTPException(404, "no such dataset")
+    files = [f for f in sorted(root.rglob("*")) if f.is_file() and ".cache" not in f.relative_to(root).parts]
+    frame = json.dumps({"joint_directions": _follower_directions(), "follower_type": settings.get("follower_type"),
+                        "note": "action = leader frame; motor degrees = action * joint_directions"}).encode()
+
+    def gen(chunk=4 << 20):
+        for f in files:
+            ti = tarfile.TarInfo(str(f.relative_to(root)))
+            st = f.stat()
+            ti.size, ti.mtime, ti.mode = st.st_size, int(st.st_mtime), 0o644
+            yield ti.tobuf(format=tarfile.PAX_FORMAT)
+            with open(f, "rb") as fh:
+                while b := fh.read(chunk):
+                    yield b
+            if st.st_size % 512:
+                yield b"\0" * (512 - st.st_size % 512)
+        ti = tarfile.TarInfo("meta/rebot_frame.json")
+        ti.size, ti.mtime, ti.mode = len(frame), int(time.time()), 0o644
+        yield ti.tobuf(format=tarfile.PAX_FORMAT) + frame + b"\0" * ((512 - len(frame) % 512) % 512)
+        yield b"\0" * 1024
+
+    return StreamingResponse(gen(), media_type="application/x-tar")
+
+
+def _trainer(name: str) -> dict:
+    t = next((t for t in settings["trainers"] if t["name"] == name), None)
+    if not t:
+        raise HTTPException(404, f"no trainer named {name}")
+    return t
+
+
+def _agent(t: dict, path: str, method: str = "GET", body: dict | None = None, timeout: float = 10.0):
+    url = t["url"].rstrip("/") + path
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(url, data=data, method=method,
+                                 headers={"content-type": "application/json", "x-agent-token": t.get("token", "")})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            raw, ctype = r.read(), r.headers.get("content-type", "")
+    except urllib.error.HTTPError as e:
+        try:
+            detail = json.loads(e.read()).get("detail")
+        except Exception:  # noqa: BLE001
+            detail = e.reason
+        raise HTTPException(e.code, f"{t['name']}: {detail}") from None
+    except (urllib.error.URLError, TimeoutError, OSError) as e:
+        raise HTTPException(502, f"{t['name']} ({t['url']}) unreachable: {getattr(e, 'reason', e)}") from None
+    return (json.loads(raw) if "json" in ctype else raw), ctype
+
+
+_pool = ThreadPoolExecutor(8)
+
+
+@app.get("/api/trainers")
+def trainers():
+    def one(t):
+        try:
+            info, _ = _agent(t, "/api/info", timeout=3)
+            return {"name": t["name"], "url": t["url"], "online": True, "info": info}
+        except HTTPException as e:
+            return {"name": t["name"], "url": t["url"], "online": False, "error": e.detail}
+
+    return {"trainers": list(_pool.map(one, settings["trainers"]))}
+
+
+@app.post("/api/trainers")
+async def set_trainers(request: Request):
+    check_token(request)
+    body = await request.json()
+    out = []
+    for t in body.get("trainers", []):
+        n, u = str(t.get("name", "")).strip(), str(t.get("url", "")).strip()
+        if not n or not u.startswith(("http://", "https://")) or not n.replace("-", "").replace("_", "").isalnum():
+            raise HTTPException(400, f"bad trainer entry {t}")
+        out.append({"name": n, "url": u.rstrip("/"), **({"token": t["token"]} if t.get("token") else {})})
+    settings["trainers"] = out
+    save_settings(settings)
+    return {"ok": True}
+
+
+AGENT_PATHS = ("/api/info", "/api/jobs", "/api/checkpoints", "/api/serve", "/api/datasets/prepare")
+
+
+@app.api_route("/api/trainers/{name}/agent/{path:path}", methods=["GET", "POST", "DELETE"])
+async def trainer_proxy(name: str, path: str, request: Request):
+    """Pass-through to a GR00T agent (the browser on the laptop only talks to the dashboard)."""
+    t = _trainer(name)
+    p = "/api/" + path
+    if not p.startswith(AGENT_PATHS) or ".." in p:
+        raise HTTPException(404)
+    body = None
+    if request.method != "GET":
+        check_token(request)
+        body = await request.json() if (await request.body()) else {}
+        if p == "/api/jobs" and body.get("kind", "train") == "train":
+            body.setdefault("source", _public_url(request))
+            body.setdefault("source_token", TOKEN)
+        if p == "/api/datasets/prepare":
+            body.setdefault("source", _public_url(request))
+            body.setdefault("source_token", TOKEN)
+        if p == "/api/checkpoints/pull":  # resolve the source trainer's URL here
+            src = _trainer(body.get("trainer", ""))
+            body["url"], body["token"] = src["url"], src.get("token", "")
+    res, ctype = _agent(t, p, request.method, body, timeout=30)
+    if isinstance(res, bytes):
+        return Response(res, media_type=ctype or "application/octet-stream")
+    return res
+
+
+def _public_url(request: Request) -> str:
+    """How a trainer on the LAN reaches this dashboard."""
+    if os.environ.get("DASHBOARD_URL"):
+        return os.environ["DASHBOARD_URL"].rstrip("/")
+    u = urlparse(str(request.base_url))
+    if u.hostname in ("127.0.0.1", "localhost"):
+        raise HTTPException(400, "open the dashboard by its LAN address (or set DASHBOARD_URL) so trainers can "
+                                 "download the dataset")
+    return f"{u.scheme}://{u.netloc}"
+
+
+@app.post("/api/policy/start")
+async def policy_start(request: Request):
+    check_token(request)
+    body = await request.json()
+    if recorder.active:
+        raise HTTPException(409, "recording is running")
+    if arm.replay or arm.engaged:
+        raise HTTPException(409, "pause teleop / replay first")
+    t = _trainer(body.get("agent") or settings["policy"]["agent"])
+    srv, _ = _agent(t, "/api/serve")
+    if not srv.get("ready"):
+        raise HTTPException(409, f"the GR00T server on {t['name']} is not ready: start it first")
+    meta = srv.get("meta")
+    if not meta or "names" not in meta:
+        raise HTTPException(409, "no rebot_meta.json for the served checkpoint (train it with the rebot agent)")
+    host = urlparse(t["url"]).hostname
+    cfg = {k: body.get(k, settings["policy"].get(k)) for k in
+           ("task", "execution_horizon", "max_s", "max_step_deg", "camera_map")}
+    if not str(cfg["task"] or "").strip():
+        raise HTTPException(400, "type the task instruction")
+    cfg.update(host=host, port=srv["port"], meta=meta, dry_run=bool(body.get("dry_run")),
+               checkpoint=srv["checkpoint"], fps=meta.get("fps"))
+    try:
+        policy.start(cfg)
+    except RuntimeError as e:
+        raise HTTPException(409, str(e)) from None
+    settings["policy"] = {**settings["policy"], **{k: cfg[k] for k in
+                                                   ("task", "execution_horizon", "max_s", "max_step_deg",
+                                                    "camera_map")}, "agent": t["name"]}
+    save_settings(settings)
+    return {"ok": True}
+
+
+@app.post("/api/policy/stop")
+def policy_stop(request: Request):
+    check_token(request)
+    policy.stop("stopped by user")
+    return {"ok": True}
 
 
 @app.get("/")

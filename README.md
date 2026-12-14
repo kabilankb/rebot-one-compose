@@ -170,6 +170,67 @@ Three scripts cover the data-collection loop. Each runs in the same image and re
   `--save` takes about 1 GB per minute of 640×480 video.) A torchcodec warning at start is harmless:
   decoding falls back to PyAV.
 
+### 9. Train GR00T N1.7 and run it on the arm (Jetson Thor)
+
+The dashboard's **Train** and **Policy** tabs fine-tune [NVIDIA GR00T N1.7](https://github.com/NVIDIA/Isaac-GR00T)
+on your recordings and run the result on the follower. Each GPU machine runs a small service,
+[`gr00t/agent.py`](gr00t/agent.py), next to NVIDIA's GR00T environment. It trains, evaluates, and serves
+checkpoints. The browser only talks to the dashboard, which proxies to the agents.
+
+| Machine | Role | How to start the agent |
+|---|---|---|
+| Jetson AGX Thor (robot computer) | serves the policy (`127.0.0.1:5555`) | bare-metal venv + `gr00t/systemd/rebot-gr00t-agent.service` |
+| Dell Pro Max with GB10 / DGX Spark | trains | `bash docker/build.sh --profile=spark` in Isaac-GR00T, then `gr00t/compose.yaml` |
+| RTX PRO 6000 / other x86 GPU | trains | `bash docker/build.sh` in Isaac-GR00T, then `gr00t/compose.yaml` |
+
+```bash
+# on each training machine (after building NVIDIA's gr00t-spark or gr00t image)
+AGENT_NAME=gb10 GR00T_IMAGE=gr00t-spark HF_TOKEN=hf_... \
+  docker compose -f gr00t/compose.yaml up -d --build      # agent on :8810
+
+# on Thor: GR00T N1.7 in a venv (JetPack 7.0 works with the cu132 wheels of the JetPack 7.2 lock)
+git clone https://github.com/NVIDIA/Isaac-GR00T ~/rebot-gr00t/Isaac-GR00T && cd ~/rebot-gr00t/Isaac-GR00T
+UV_PROJECT_ENVIRONMENT=~/rebot-gr00t/venv uv sync --project scripts/deployment/jetson --no-install-project
+uv pip install --python ~/rebot-gr00t/venv/bin/python --no-deps -e . && \
+  uv pip install --python ~/rebot-gr00t/venv/bin/python fastapi "uvicorn[standard]" jsonlines
+cp ~/rebot-one-compose/gr00t/systemd/rebot-gr00t-agent.service ~/.config/systemd/user/
+systemctl --user enable --now rebot-gr00t-agent
+```
+
+Then, on the **Train** tab, click *Edit*, list the agents (`gb10=http://<gb10-ip>:8810`, keep
+`thor=http://127.0.0.1:8810`), pick a machine and a dataset, and press **Start fine-tune**. The agent:
+
+1. downloads the dataset from the dashboard (`/api/datasets/<user>/<name>/export`);
+2. converts LeRobot v3 to GR00T's LeRobot v2 layout with GR00T's `convert_v3_to_v2.py`;
+3. converts the actions from the leader frame to motor degrees (`× joint_directions`, the follower's
+   own mapping) so that action and state share one frame. Relative arm actions need this. It also
+   writes `meta/modality.json`: `arm` = 6 joints, `gripper` = 1, every camera, and the task as
+   `annotation.human.task_description`;
+4. runs `gr00t/experiment/launch_finetune.py --embodiment-tag NEW_EMBODIMENT` with a generated
+   modality config (16-step horizon, arm RELATIVE, gripper ABSOLUTE).
+
+Loss, step, ETA, GPU memory and the log stream to the tab. For each checkpoint, **Open-loop eval**
+runs GR00T's `open_loop_eval.py` on episode 0, and **Send to Thor** copies the checkpoint (without
+optimizer state).
+
+On the **Policy** tab, start the server on Thor, map the policy's cameras to the dashboard's, type the
+task and press **Dry run**. It predicts and plots chunks without moving the arm. **Run on arm** then
+works like this: the arm moves slowly to the first predicted pose, then executes each chunk at the
+dataset rate while the next chunk is computed from a fresh observation. Steps that already went by
+are skipped, so the arm follows the newest plan. Each target is limited per tick (*max change per
+tick*) and by the follower's joint limits and `max_relative_target`. Space, STOP or PAUSE end the run,
+and the follower holds. As a pre-flight check, the Policy tab can also serve a recorded dataset through
+GR00T's ReplayPolicy over the same ZMQ path.
+
+- **Gated backbone.** GR00T N1.7 loads `nvidia/Cosmos-Reason2-2B`, which is gated on Hugging Face.
+  Request access, and give the agents a token (`HF_TOKEN`) or a cache that already holds the model.
+- **Memory.** NVIDIA quotes about 35 GB of GPU memory for default fine-tuning (projector + action
+  head). On the GB10, batch 32 used about 70 GB of the 128 GB unified memory at 3.0 s/step. A 24 GB
+  laptop GPU is too small.
+- **Disk.** A checkpoint is about 12.6 GB without optimizer state (fp32 weights). Thor needs that much
+  free space for each checkpoint you copy to it.
+- **Network.** The agents have no login unless `AGENT_TOKEN` is set. Keep port 8810 on a trusted LAN.
+
 ## Safety
 
 - Keep the workspace clear when you connect, start teleop and disconnect: all three move the follower.

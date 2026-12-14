@@ -109,7 +109,7 @@ footer{padding:40px 0 60px;border-top:1px solid var(--line);color:var(--ink2);fo
 <nav><div class="wrap">
   <b>reBot One Compose</b>
   <span class="links" style="display:flex;gap:20px">
-    <a href="#features">Features</a><a href="#setup">Setup</a><a href="#troubleshooting">Troubleshooting</a><a href="#roadmap">Roadmap</a>
+    <a href="#features">Features</a><a href="#setup">Setup</a><a href="#gr00t">GR00T</a><a href="#troubleshooting">Troubleshooting</a><a href="#roadmap">Roadmap</a>
   </span>
   <a class="gh" href="https://github.com/kabilankb/rebot-one-compose">GitHub ↗</a>
 </div></nav>
@@ -231,6 +231,137 @@ docker compose run --rm teleop lerobot-calibrate \
       <text x="736" y="200" font-weight="600">Calibration files</text><text x="736" y="220" class="muted">~/.cache/huggingface/lerobot</text>
     </svg>
   </div>
+</div></section>
+
+<section id="gr00t"><div class="wrap">
+  <span class="eyebrow">GR00T N1.7 · real arm · inference on Jetson Thor</span>
+  <h2 style="margin-top:12px">Train and run a policy on the real arm</h2>
+  <p class="sub">The <a href="https://kabilankb.github.io/rebot-duo-course/">reBot Duo course</a> ran the simulator on the workstation and the policy on a Jetson AGX Thor. Here the simulator is replaced by the real B601. Thor drives the arm, records the demonstrations, and runs NVIDIA GR00T N1.7 next to it. Fine-tuning runs on whichever GPU machine is free. You watch and control it all from a laptop browser.</p>
+
+  <div class="hw">
+    <figure>
+      <a href="https://robocraze.com/products/seeed-studio-rebot-arm-b601-rs-assembled-robotic-arm-kit" target="_blank" rel="noopener"><img src="media/rebot-b601.jpg" alt="Seeed Studio reBot Arm B601-RS with its parallel gripper" width="640" height="640" loading="lazy"></a>
+      <figcaption>Image: Seeed Studio, via <a href="https://robocraze.com/products/seeed-studio-rebot-arm-b601-rs-assembled-robotic-arm-kit" target="_blank" rel="noopener">Robocraze</a></figcaption>
+    </figure>
+    <div>
+      <h3>The robot: Seeed reBot Arm B601-RS</h3>
+      <p>6 RobStride joints and a parallel gripper on CAN, driven by the reBot Arm 102 leader for demonstrations. GR00T sees it as a new embodiment: 6 arm joints + 1 gripper for state and action, plus every camera you record.</p>
+      <div class="specs"><span>6 DOF + gripper</span><span>CAN 1 Mbit/s (PCAN-USB)</span><span>state = motor degrees</span><span>actions recorded at 30 Hz</span></div>
+    </div>
+  </div>
+  <div class="hw">
+    <figure>
+      <a href="https://www.nvidia.com/en-us/autonomous-machines/embedded-systems/jetson-thor/" target="_blank" rel="noopener"><img src="media/jetson-agx-thor.jpg" alt="NVIDIA Jetson AGX Thor developer kit and module" width="720" height="378" loading="lazy"></a>
+      <figcaption>Image: <a href="https://www.nvidia.com/en-us/autonomous-machines/embedded-systems/jetson-thor/" target="_blank" rel="noopener">NVIDIA</a></figcaption>
+    </figure>
+    <div>
+      <h3>The robot computer: NVIDIA Jetson AGX Thor</h3>
+      <p>Runs the dashboard container (arm loop, cameras, recorder, policy runner) and the GR00T N1.7 policy server, so inference happens on the robot itself. Tested on JetPack 7.0 (L4T R38.1); GR00T officially targets JetPack 7.2, and its CUDA 13.2 PyTorch wheel runs here unchanged.</p>
+      <div class="specs"><span>Blackwell GPU · 128 GB unified</span><span>JetPack 7.0 · CUDA 13.0 driver</span><span>PyTorch 2.13 cu132</span><span>GR00T server on 127.0.0.1:5555</span></div>
+    </div>
+  </div>
+
+  <h3 style="margin:34px 0 10px;font-size:20px">The loop</h3>
+  <div class="arch">
+    <svg viewBox="0 0 980 520" role="img" aria-label="The laptop browser talks to the dashboard on Jetson Thor. Thor drives the arm and runs the GR00T policy server. Datasets go to GPU trainers; checkpoints come back to Thor.">
+      <defs><marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--ink2)"/></marker></defs>
+      <g fill="none" stroke="var(--line)" stroke-width="1.5">
+        <rect x="16" y="40" width="220" height="190" rx="12" fill="var(--code)"/>
+        <rect x="300" y="20" width="370" height="340" rx="14" fill="var(--surface)" stroke="var(--accent)" stroke-width="2"/>
+        <rect x="318" y="88" width="334" height="138" rx="10" fill="var(--code)"/>
+        <rect x="318" y="240" width="334" height="104" rx="10" fill="var(--code)"/>
+        <rect x="740" y="40" width="224" height="104" rx="12" fill="var(--code)"/>
+        <rect x="740" y="160" width="224" height="104" rx="12" fill="var(--code)"/>
+        <rect x="740" y="280" width="224" height="80" rx="12" fill="var(--code)" stroke-dasharray="5 4"/>
+        <rect x="300" y="410" width="110" height="74" rx="10" fill="var(--code)"/>
+        <rect x="430" y="410" width="110" height="74" rx="10" fill="var(--code)"/>
+        <rect x="560" y="410" width="110" height="74" rx="10" fill="var(--code)"/>
+      </g>
+      <g stroke="var(--ink2)" stroke-width="1.5" fill="none" marker-end="url(#ag)">
+        <path d="M236,135 L316,135" marker-start="url(#ag)"/>
+        <path d="M652,120 C700,120 700,92 738,92"/>
+        <path d="M738,212 C700,212 700,290 654,290"/>
+        <path d="M485,226 L485,238" marker-start="url(#ag)"/>
+        <path d="M355,408 L355,346" marker-start="url(#ag)"/>
+        <path d="M485,408 L485,346" marker-start="url(#ag)"/>
+        <path d="M615,408 L615,346"/>
+      </g>
+      <text x="32" y="68" font-weight="700">Laptop</text>
+      <text x="32" y="88" class="muted">any browser on the LAN</text>
+      <text x="32" y="120">Operate · Data · Train · Policy</text>
+      <text x="32" y="144" class="muted">live cameras, joints, REC</text>
+      <text x="32" y="164" class="muted">loss curve, GPU, logs</text>
+      <text x="32" y="184" class="muted">run / dry-run / STOP</text>
+      <text x="32" y="212" class="muted">optional trainer (24 GB)</text>
+      <text x="244" y="126" class="muted">:8800</text>
+      <text x="318" y="48" font-weight="700">NVIDIA Jetson AGX Thor</text>
+      <text x="318" y="68" class="muted">robot computer · JetPack 7.0</text>
+      <text x="334" y="112" font-weight="600">rebot-one-compose (container)</text>
+      <text x="334" y="134">50 Hz arm loop · cameras · recorder</text>
+      <text x="334" y="156">policy runner: async chunks at 30 Hz</text>
+      <text x="334" y="178" class="muted">approach slowly · per-tick limit · joint limits</text>
+      <text x="334" y="198" class="muted">trainer proxy · dataset export</text>
+      <text x="334" y="216" class="muted">LeRobot v3 datasets in ~/.cache/huggingface</text>
+      <text x="334" y="264" font-weight="600">rebot-gr00t agent + GR00T N1.7 server</text>
+      <text x="334" y="286">ZMQ get_action on 127.0.0.1:5555</text>
+      <text x="334" y="308" class="muted">2 × RGB + 7 state + task → 16 × 7 chunk</text>
+      <text x="334" y="328" class="muted">checkpoint pulled from the trainer</text>
+      <text x="756" y="66" font-weight="700">Dell Pro Max with GB10</text>
+      <text x="756" y="86" class="muted">gr00t-spark image + agent :8810</text>
+      <text x="756" y="108">launch_finetune.py</text>
+      <text x="756" y="128" class="muted">128 GB unified · ~70 GB at batch 32</text>
+      <text x="756" y="186" font-weight="700">RTX PRO 6000 Blackwell</text>
+      <text x="756" y="206" class="muted">gr00t image + agent :8810</text>
+      <text x="756" y="228">launch_finetune.py</text>
+      <text x="756" y="248" class="muted">96 GB · fastest trainer</text>
+      <text x="756" y="306" font-weight="600">more GPU machines</text>
+      <text x="756" y="326" class="muted">one agent each, listed in</text>
+      <text x="756" y="344" class="muted">the Train tab</text>
+      <text x="676" y="80" class="muted">dataset (tar)</text>
+      <text x="672" y="318" class="muted">checkpoint</text>
+      <text x="316" y="436" font-weight="600">Leader</text><text x="316" y="456" class="muted">Arm 102</text><text x="316" y="474" class="muted">USB serial</text>
+      <text x="446" y="436" font-weight="600">B601-RS</text><text x="446" y="456" class="muted">follower</text><text x="446" y="474" class="muted">CAN</text>
+      <text x="576" y="436" font-weight="600">Cameras</text><text x="576" y="456" class="muted">wrist + front</text><text x="576" y="474" class="muted">USB UVC</text>
+    </svg>
+  </div>
+  <p class="caption" style="margin-top:8px">Adapted from Module 5 (hardware in the loop) of the reBot Duo course: the Isaac Lab scene on the workstation becomes the real arm on Thor, and the vla-edge SmolVLA server becomes the GR00T N1.7 policy server on the same Thor.</p>
+
+  <h3 style="margin:34px 0 10px;font-size:20px">From demonstrations to a running policy</h3>
+  <ol class="steps">
+    <li><h3>Record on Thor</h3><p>Operate tab: start teleop, then record episodes of one task (GR00T suggests 100+, about 30 for a narrow task). Check them on the Data tab and replay one on the follower.</p></li>
+    <li><h3>Start an agent on each GPU machine</h3><p>Build NVIDIA's GR00T image from <a href="https://github.com/NVIDIA/Isaac-GR00T">Isaac-GR00T</a>, then run the trainer service next to it:</p>
+<pre><code># GB10 / DGX Spark (aarch64)
+git clone https://github.com/NVIDIA/Isaac-GR00T && cd Isaac-GR00T
+bash docker/build.sh --profile=spark            # -> gr00t-spark
+cd ~/rebot-one-compose
+AGENT_NAME=gb10 GR00T_IMAGE=gr00t-spark docker compose -f gr00t/compose.yaml up -d --build
+
+# RTX PRO 6000 (x86_64): bash docker/build.sh  -> gr00t, then
+AGENT_NAME=rtx6000 GR00T_IMAGE=gr00t docker compose -f gr00t/compose.yaml up -d --build</code></pre>
+      <p style="margin-top:8px">The backbone <code>nvidia/Cosmos-Reason2-2B</code> is gated on Hugging Face: request access, then pass <code>HF_TOKEN</code>. List the agents on the Train tab (<code>gb10=http://&lt;ip&gt;:8810</code>).</p></li>
+    <li><h3>Fine-tune from the Train tab</h3><p>Pick a machine and a dataset. The agent downloads the dataset from the dashboard, converts LeRobot v3 → GR00T's v2 layout, writes <code>modality.json</code>, and turns the leader-frame actions into motor degrees so they match the state (relative arm actions need that). It then runs <code>launch_finetune.py</code> as <code>NEW_EMBODIMENT</code>. Loss, step, ETA, GPU memory and the log stream to the laptop.</p></li>
+    <li><h3>Check, then send to Thor</h3><p>“Open-loop eval” runs GR00T's <code>open_loop_eval.py</code> on episode 0 (the error should fall from checkpoint to checkpoint). “Send to Thor” copies the checkpoint without optimizer state.</p></li>
+    <li><h3>Serve on Thor and run</h3><p>Policy tab: start the server on Thor and type the task. Try a <b>dry run</b> first: it predicts chunks and plots them against the current pose without moving the arm. Then <b>Run on arm</b>. The arm moves slowly to the first predicted pose, then follows each chunk at 30 Hz while the next chunk is computed. Space or STOP ends the run.</p></li>
+  </ol>
+
+  <div class="shot"><img src="media/ui-policy-dryrun.jpg" alt="Policy tab during a dry run: wrist and front cameras, task, camera mapping, and per-joint plots of the predicted chunk against the current pose" width="1200" height="1000" loading="lazy"></div>
+  <p class="caption" style="margin-top:8px">Policy tab, dry run on Thor: GR00T's ReplayPolicy serves a recorded episode over the same ZMQ path as a model. Blue is the predicted chunk and orange is the pose when it was predicted. The arm doesn't move.</p>
+  <h3 style="margin:24px 0 10px;font-size:20px">Status</h3>
+  <table id="gstatus">
+    <tr><th style="width:44%">Step</th><th>Result</th></tr>
+    <tr><td>GR00T N1.7 environment on Jetson AGX Thor, JetPack 7.0</td><td><span class="tag done">verified</span> PyTorch 2.13 cu132 from GR00T's JetPack 7.2 lock, CUDA available</td></tr>
+    <tr><td>GR00T trainer on the Dell Pro Max with GB10</td><td><span class="tag done">verified</span> NVIDIA's <code>gr00t-spark</code> image + agent. Batch 32: 3.0 s/step, about 70 GB of the 128 GB unified memory (2,000 steps ≈ 1 h 40 min)</td></tr>
+    <tr><td>Dataset export → v2 conversion → <code>modality.json</code> → fine-tune → checkpoint</td><td><span class="tag done">verified</span> on a synthetic B601-format test set (4 episodes, 2 cameras), from the dashboard API</td></tr>
+    <tr><td>Open-loop eval with plot, streamed to the Train tab</td><td><span class="tag done">verified</span></td></tr>
+    <tr><td>GR00T N1.7 policy server on Thor (fine-tuned checkpoint, offline HF cache)</td><td><span class="tag done">verified</span> loads in 16 s; <b>166 ms</b> per 16-step chunk (156–174 ms) with 2 live cameras + joint state, vs 533 ms of motion per chunk at 30 Hz. Arm loop stayed at 49.8 Hz</td></tr>
+    <tr><td>Checkpoint GB10 → Thor (“Send to Thor”)</td><td><span class="tag done">verified</span> 12.6 GB over Thor's Wi-Fi in about 30 min; use wired Ethernet if you can</td></tr>
+    <tr><td>Recording on the real arm from the dashboard</td><td><span class="tag done">verified</span> 9 episodes, 7,849 frames, 2 cameras. After conversion, action and state correlate at ≥ 0.99 on every arm joint (median gap 0.3–1.7°)</td></tr>
+    <tr><td>Policy runner dry run on the real arm (ReplayPolicy over GR00T's ZMQ server)</td><td><span class="tag done">verified</span> chunks arrive, plots and camera mapping work, no command reaches the arm</td></tr>
+    <tr><td>“Run on arm” (closed loop with a trained model)</td><td><span class="tag next">next</span> not run yet: needs a model trained on your demonstrations</td></tr>
+    <tr><td>RTX PRO 6000 Blackwell trainer</td><td><span class="tag plan">not run yet</span> same compose file with the x86 <code>gr00t</code> image</td></tr>
+    <tr><td>A policy trained on real B601 demonstrations</td><td><span class="tag next">next</span> record 30–100+ episodes of one task, fine-tune (2,000+ steps), open-loop eval, dry run, then run</td></tr>
+  </table>
+  <div class="note"><b>Safety.</b> A learned policy can move the arm anywhere its joint limits allow. Keep the workspace clear and a hand near STOP. Start with a dry run and a short time limit, and lower “max change per tick” for the first runs. Agents have no login unless you set <code>AGENT_TOKEN</code>: keep port 8810 on a trusted network.</div>
 </div></section>
 
 <section id="troubleshooting"><div class="wrap">

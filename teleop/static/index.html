@@ -91,11 +91,24 @@ label.wide{grid-column:1/-1}
 .chart svg{display:block;width:100%;height:86px;cursor:crosshair}
 .chart .tip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:4px 7px;font:11.5px var(--mono);white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.12);z-index:2}
 .note{font-size:12px;color:var(--ink2);margin-top:6px}
+.twocol{display:grid;grid-template-columns:400px minmax(0,1fr);gap:16px;padding:16px 20px;max-width:1700px;margin:0 auto}
+@media (max-width:1100px){.twocol{grid-template-columns:1fr}}
+.tcard .row{display:flex;gap:8px;align-items:center}.tcard .gpu{font-size:12px;color:var(--ink2);margin-top:3px}
+.meter{height:4px;background:var(--grid);border-radius:2px;overflow:hidden;margin-top:4px}.meter i{display:block;height:100%;background:var(--leader)}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:8px 0}
+.kv div{border:1px solid var(--line);border-radius:8px;padding:6px 10px;min-width:0}.kv span{display:block;font-size:11.5px;color:var(--ink2)}.kv b{font:600 14px var(--mono);word-break:break-all}
+pre.log{background:var(--page);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:11.5px/1.4 var(--mono);max-height:280px;overflow:auto;white-space:pre-wrap;word-break:break-all;margin:6px 0 0}
+.lchart{position:relative}.lchart svg{display:block;width:100%;height:220px;cursor:crosshair}
+.lchart .tip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:4px 7px;font:11.5px var(--mono);white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.axis{font:10.5px var(--mono);fill:var(--ink2)}
+.plots{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:8px;margin-top:8px}.plots img{width:100%;border:1px solid var(--line);border-radius:6px;background:#fff}
+textarea{width:100%;font:12px var(--mono);color:var(--ink);background:var(--page);border:1px solid var(--line);border-radius:6px;padding:6px 8px}
+.minicams{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}.minicams img{width:100%;aspect-ratio:4/3;object-fit:contain;background:#000;border-radius:6px}
 </style>
 </head>
 <body>
 <header><h1>reBot B601</h1>
-  <nav class="tabs"><button id="tab-op" class="on">Operate</button><button id="tab-data">Data</button></nav>
+  <nav class="tabs"><button id="tab-op" class="on">Operate</button><button id="tab-data">Data</button><button id="tab-train">Train</button><button id="tab-policy">Policy</button></nav>
   <span class="badge" id="state">…</span><span class="badge" id="recstate" hidden>REC</span>
   <span class="right"><span class="disk" id="disk"></span> · <span id="updated"></span></span></header>
 <main id="opmain">
@@ -187,6 +200,105 @@ label.wide{grid-column:1/-1}
       <span class="msg" id="replaymsg" style="margin:0;align-self:center"></span>
     </div>
   </section>
+</div>
+<div id="trainmain" class="twocol" hidden>
+  <div style="display:grid;gap:16px;align-content:start">
+    <section>
+      <h2>GPU machines <button class="ghost" id="tedit" style="margin-left:auto;padding:3px 9px;font-size:12px">Edit</button></h2>
+      <div class="list" id="tlist"><div class="empty">Loading…</div></div>
+      <div id="teditbox" hidden style="margin-top:8px">
+        <textarea id="tedittext" rows="5" spellcheck="false" placeholder="gb10=http://192.168.1.27:8810"></textarea>
+        <div class="note">One per line: <code>name=http://host:8810</code>, each running <code>gr00t/agent.py</code>. Keep <code>thor=http://127.0.0.1:8810</code> for serving on the robot.</div>
+        <div class="btns"><button id="tsave">Save</button><button class="ghost" id="tcancel">Cancel</button></div>
+      </div>
+    </section>
+    <section>
+      <h2>Fine-tune GR00T N1.7</h2>
+      <form id="trf">
+        <label class="wide">Train on<select name="trainer"></select></label>
+        <label class="wide">Dataset (recorded here)<select name="dataset"></select></label>
+        <label class="wide">Task instruction (optional: replaces the recorded task)<input name="task" placeholder="Pick up the cube and place it in the box"></label>
+        <label class="wide">Base model<input name="base_model" value="nvidia/GR00T-N1.7-3B" spellcheck="false"></label>
+        <label>Steps<input name="max_steps" type="number" min="1" value="2000"></label>
+        <label>Global batch<input name="batch_size" type="number" min="1" value="32"></label>
+        <label>Save every (steps)<input name="save_steps" type="number" min="1" value="500"></label>
+        <label>Action horizon<input name="action_horizon" type="number" min="4" max="64" value="16"></label>
+        <label>Arm actions<select name="arm_action"><option value="relative">relative to state (recommended)</option><option value="absolute">absolute</option></select></label>
+        <label>Learning rate<input name="learning_rate" value="1e-4"></label>
+      </form>
+      <div class="btns"><button id="tstart" class="go">Start fine-tune</button></div>
+      <div class="msg" id="tmsg"></div>
+      <div class="note">The trainer downloads the dataset from this dashboard, converts it to GR00T's LeRobot v2 format with a <code>modality.json</code> (6 arm joints + gripper, every camera), and runs <code>launch_finetune.py</code> as <code>NEW_EMBODIMENT</code>. Default fine-tuning (projector + action head) needs ~35 GB of GPU memory.</div>
+    </section>
+  </div>
+  <div style="display:grid;gap:16px;align-content:start;min-width:0">
+    <section>
+      <h2 id="jtitle">Run</h2>
+      <div id="jempty" class="empty">Pick a machine, or start a fine-tune.</div>
+      <div id="jbody" hidden>
+        <div class="kv" id="jkv"></div>
+        <div class="prog"><i id="jprog" style="background:var(--leader)"></i></div>
+        <div class="lchart" id="lchart"></div>
+        <div class="btns"><button class="ghost" id="jstop">Stop run</button></div>
+        <div class="msg" id="jmsg"></div>
+      </div>
+    </section>
+    <section>
+      <h2>Checkpoints</h2>
+      <table><thead><tr><th>Checkpoint</th><th class="num">Step</th><th class="num">Size</th><th></th></tr></thead><tbody id="cklist"><tr><td colspan="4" class="empty">None yet.</td></tr></tbody></table>
+      <div class="note">“Open-loop eval” predicts episode 0's actions and compares them with the recording (GR00T's own check: error should fall as steps increase). “Send to Thor” copies the checkpoint (without optimizer state) to the robot computer for the Policy tab.</div>
+      <div id="evalres"></div>
+    </section>
+    <section>
+      <h2>Runs on this machine</h2>
+      <div class="list" id="jlist"></div>
+    </section>
+    <section>
+      <h2>Log</h2>
+      <pre class="log" id="jlog">–</pre>
+    </section>
+  </div>
+</div>
+
+<div id="policymain" class="twocol" hidden>
+  <div style="display:grid;gap:16px;align-content:start">
+    <section>
+      <h2>Policy server <span class="badge" id="srvbadge" style="margin-left:auto">…</span></h2>
+      <label style="margin-bottom:8px">Serve on<select id="pagent"></select></label>
+      <table><thead><tr><th></th><th>Checkpoint on this machine</th><th class="num">Size</th><th></th></tr></thead><tbody id="pcks"></tbody></table>
+      <div class="btns"><button id="srvstart" class="go">Start server</button><button class="ghost" id="srvstop">Stop server</button></div>
+      <div class="msg" id="srvmsg"></div>
+      <details style="margin-top:8px"><summary class="note" style="cursor:pointer">Pre-flight: replay a dataset through the GR00T server</summary>
+        <div class="note">Serves a recorded episode's actions with GR00T's ReplayPolicy over the same ZMQ path a model uses. If the arm repeats the recording, conventions, cameras and timing are right.</div>
+        <label style="margin-top:6px">Dataset<select id="rpds"></select></label>
+        <div class="btns"><button class="ghost" id="rpprep">1. Convert on this machine</button><button class="ghost" id="rpserve">2. Serve replay</button></div>
+      </details>
+      <pre class="log" id="srvlog" style="max-height:160px">–</pre>
+    </section>
+  </div>
+  <div style="display:grid;gap:16px;align-content:start;min-width:0">
+    <section>
+      <h2>Run on the arm <span class="badge" id="polbadge" style="margin-left:auto">idle</span></h2>
+      <div class="minicams" id="pcams"></div>
+      <form id="pf">
+        <label class="wide">Task instruction<input name="task" placeholder="Pick up the cube and place it in the box"></label>
+        <div class="camchk" id="pcammap"></div>
+        <label>Execute steps per chunk<input name="execution_horizon" type="number" min="1" max="64"></label>
+        <label>Time limit (s)<input name="max_s" type="number" min="5" max="1800"></label>
+        <label>Max change per tick (deg)<input name="max_step_deg" type="number" min="0.5" max="20" step="0.5"></label>
+      </form>
+      <div class="btns">
+        <button class="ghost" id="pdry">Dry run (predict only)</button>
+        <button class="go" id="prun">Run on arm</button>
+      </div>
+      <div class="btns"><button id="pstop" class="stop">STOP (space)</button></div>
+      <div class="msg" id="pmsg"></div>
+      <div class="kv" id="pkv"></div>
+      <div class="charts" id="pcharts"></div>
+      <div id="pkey" hidden style="margin-top:6px"><span class="key"><i style="background:var(--leader)"></i>predicted chunk (command)</span><span class="key"><i style="background:var(--follower)"></i>state when predicted</span></div>
+      <div class="note">The follower must be connected and holding (Operate tab), with teleop paused. The arm first moves slowly to the first predicted pose, then follows each chunk at the dataset rate while the next one is computed. Every target is limited per tick and by the follower's own limits. Space, STOP or PAUSE end the run; the follower then holds.</div>
+    </section>
+  </div>
 </div>
 <script>
 "use strict";
@@ -343,21 +455,25 @@ addEventListener("keydown", e => { if ((e.code==="Space"||e.code==="Escape") && 
 
 let busy = false;
 async function poll() { if (busy) return; busy = true;
-  try { const s = await api("/api/status"); last = s; renderArm(s); renderCams(s); renderRec(s); renderReplay(s);
+  try { const s = await api("/api/status"); last = s; renderArm(s); renderCams(s); renderRec(s); renderReplay(s); renderPolicyLive(s);
     const d = $("#disk"); d.textContent = `${s.disk_free_gb} GB free`; d.className = "disk" + (s.disk_free_gb < 5 ? " low" : "");
     $("#updated").textContent = location.host + " · " + new Date().toLocaleTimeString(); }
   catch(e) { $("#updated").textContent = "offline: " + e.message; } finally { busy = false; } }
 let last = null;
 
 /* ------------------------------------------------------------------ tabs */
-function showTab(data) {
-  $("#opmain").hidden = data; $("#datamain").hidden = !data;
-  $("#tab-op").classList.toggle("on", !data); $("#tab-data").classList.toggle("on", data);
-  if (data && dsDirty) loadDatasets();
-  if (!data) for (const v of document.querySelectorAll("#vids video")) v.pause();
-  history.replaceState(null, "", data ? "#data" : "#");
+let TAB = "op";
+function showTab(t) {
+  if (t === true) t = "data"; if (t === false) t = "op"; TAB = t;
+  const panes = {op:"#opmain", data:"#datamain", train:"#trainmain", policy:"#policymain"};
+  for (const [k, sel] of Object.entries(panes)) { $(sel).hidden = k !== t; $("#tab-"+k).classList.toggle("on", k === t); }
+  if (t === "data" && dsDirty) loadDatasets();
+  if (t !== "data") for (const v of document.querySelectorAll("#vids video")) v.pause();
+  if (t === "train" || t === "policy") gpoll(true);
+  setMiniCams(t === "policy");
+  history.replaceState(null, "", t === "op" ? "#" : "#" + t);
 }
-$("#tab-op").onclick = () => showTab(false); $("#tab-data").onclick = () => showTab(true);
+for (const k of ["op","data","train","policy"]) $("#tab-"+k).onclick = () => showTab(k);
 
 /* ------------------------------------------------------------------ data browser */
 let cur = {repo:null, ep:null, data:null};
@@ -461,8 +577,264 @@ $("#replay").onclick = async () => { const m = $("#replaymsg"); delete m.dataset
   if (!confirm(`Replay ${cur.repo} episode ${cur.ep} on the follower? It first moves slowly to the episode's start pose. Keep the workspace clear.`)) return;
   try { await api(`/api/datasets/${cur.repo}/episode/${cur.ep}/replay`, {}); } catch(e) { m.dataset.err = "1"; m.textContent = e.message; m.className = "msg err"; } };
 
+/* ------------------------------------------------------------------ GR00T: train + policy */
+async function apiX(method, path, body) {
+  const h = {"content-type":"application/json"}; if (token) h["x-token"]=token;
+  const r = await fetch(path, {method, headers:h, body: body===undefined ? undefined : JSON.stringify(body)});
+  const j = await r.json().catch(()=>({})); if (!r.ok) throw new Error(j.detail||r.statusText); return j;
+}
+const AG = (t, p) => `/api/trainers/${encodeURIComponent(t)}/agent/${p}`;
+const fmtS = s => s==null ? "–" : s < 90 ? `${Math.round(s)} s` : s < 5400 ? `${Math.round(s/60)} min` : `${(s/3600).toFixed(1)} h`;
+const fmtGB = mb => mb==null ? "–" : (mb/1024).toFixed(0);
+const setMsg = (id, text, err) => { const m = $(id); m.textContent = text || ""; m.className = "msg" + (err ? " err" : ""); };
+let G = {trainers: [], sel: null, job: null, jobs: [], detail: null, busy: false, last: 0, editing: false};
+
+async function gpoll(force) {
+  if (!["train","policy"].includes(TAB) || G.busy) return;
+  if (!force && Date.now() - G.last < 1900) return;
+  G.busy = true; G.last = Date.now();
+  try {
+    G.trainers = (await api("/api/trainers")).trainers;
+    if (!G.sel || !G.trainers.some(t => t.name === G.sel)) G.sel = (G.trainers.find(t => t.online && t.name !== "thor") || G.trainers[0])?.name;
+    if (TAB === "train") await trainPoll(); else await policyPoll();
+  } catch (e) { setMsg(TAB === "train" ? "#tmsg" : "#srvmsg", e.message, true); }
+  finally { G.busy = false; }
+}
+setInterval(() => gpoll(false), 500);
+
+function gpuLine(info) {
+  const g = info?.gpus?.[0]; if (!g) return "no GPU info";
+  const mem = g.mem_total_mb ? `${fmtGB(g.mem_used_mb)}/${fmtGB(g.mem_total_mb)} GB${g.unified ? " unified" : ""}` : "";
+  return [g.name, mem, g.util!=null ? `${g.util}% util` : "", g.temp_c!=null ? `${g.temp_c} °C` : ""].filter(Boolean).join(" · ");
+}
+function renderTrainers() {
+  const box = $("#tlist");
+  box.replaceChildren(...G.trainers.map(t => {
+    const j = t.info?.active_job, g = t.info?.gpus?.[0];
+    const badge = el("span", {class: "badge " + (!t.online ? "crit" : j ? "warn" : "good")}, !t.online ? "offline" : j ? `${j.kind} ${j.state}` : "idle");
+    const card = el("button", {class: "item tcard" + (t.name === G.sel ? " on" : ""), onclick: () => { G.sel = t.name; G.job = null; gpoll(true); }},
+      el("div", {class: "row"}, el("span", {class: "t"}, t.name), badge, el("span", {class: "d", style: "margin-left:auto"}, t.url.replace(/^https?:\/\//, ""))),
+      el("div", {class: "gpu"}, t.online ? gpuLine(t.info) : (t.error || "unreachable")),
+      ...(t.online && g?.mem_total_mb ? [el("div", {class: "meter"}, Object.assign(el("i"), {style: `width:${Math.min(100, 100*g.mem_used_mb/g.mem_total_mb)}%`}))] : []),
+      ...(j ? [el("div", {class: "d"}, `${j.params?.dataset || ""} · step ${j.step}/${j.max_steps}${j.last_loss!=null ? " · loss " + j.last_loss.toFixed(4) : ""}`)] : []));
+    return card;
+  }));
+  if (!G.trainers.length) box.replaceChildren(el("div", {class: "empty"}, "No GPU machines configured."));
+  const sel = $("#trf [name=trainer]");
+  fillSelect(sel, G.trainers.filter(t => t.online).map(t => ({value: t.name, label: `${t.name} · ${gpuLine(t.info)}`})), sel.value || G.sel);
+}
+$("#tedit").onclick = () => { G.editing = true; $("#teditbox").hidden = false;
+  api("/api/trainers").then(r => $("#tedittext").value = r.trainers.map(t => `${t.name}=${t.url}`).join("\n")); };
+$("#tcancel").onclick = () => { $("#teditbox").hidden = true; };
+$("#tsave").onclick = async () => {
+  const trainers = $("#tedittext").value.split("\n").map(l => l.trim()).filter(Boolean).map(l => { const [name, url] = l.split("="); return {name: name.trim(), url: (url||"").trim()}; });
+  try { await api("/api/trainers", {trainers}); $("#teditbox").hidden = true; gpoll(true); } catch (e) { setMsg("#tmsg", e.message, true); }
+};
+
+let dsForTrain = 0;
+async function fillDatasets(selq) {
+  if (Date.now() - dsForTrain < 15000) return; dsForTrain = Date.now();
+  const r = await api("/api/datasets");
+  const opts = r.datasets.map(d => ({value: d.repo_id, label: `${d.repo_id} · ${d.episodes} ep · ${d.frames ?? "?"} frames`}));
+  for (const q of selq) fillSelect($(q), opts);
+}
+
+async function trainPoll() {
+  renderTrainers();
+  await fillDatasets(["#trf [name=dataset]"]);
+  const t = G.trainers.find(x => x.name === G.sel);
+  if (!t?.online) { $("#jbody").hidden = true; $("#jempty").hidden = false; $("#jempty").textContent = t ? `${t.name} is offline: ${t.error || ""}` : "No machine selected."; return; }
+  G.jobs = await api(AG(t.name, "jobs"));
+  const trainJobs = G.jobs.filter(j => j.kind === "train");
+  if (!G.job || !G.jobs.some(j => j.id === G.job)) G.job = (t.info.active_job?.kind === "train" ? t.info.active_job.id : trainJobs[0]?.id) || null;
+  $("#jlist").replaceChildren(...(G.jobs.length ? G.jobs.map(j => el("button", {class: "item" + (j.id === G.job ? " on" : ""), onclick: () => { if (j.kind === "train") { G.job = j.id; gpoll(true); } }},
+    el("div", {class: "t"}, `${j.kind} · ${j.id}`),
+    el("div", {class: "d"}, `${j.state}${j.stage && j.state === "running" ? " (" + j.stage + ")" : ""} · ${j.params?.dataset || j.params?.checkpoint || ""}${j.kind === "train" ? ` · ${j.step}/${j.max_steps}` : ""}${j.metrics?.mse!=null ? ` · MSE ${j.metrics.mse.toFixed(2)} MAE ${j.metrics.mae?.toFixed(2)}` : ""}${j.error ? " · " + j.error : ""}`))) : [el("div", {class: "empty"}, "No runs yet.")]));
+  if (!G.job) { $("#jbody").hidden = true; $("#jempty").hidden = false; $("#jempty").textContent = `${t.name} has no fine-tune runs yet.`; $("#cklist").replaceChildren(); $("#jlog").textContent = "–"; return; }
+  const d = G.detail = await api(AG(t.name, "jobs/" + G.job));
+  $("#jempty").hidden = true; $("#jbody").hidden = false;
+  $("#jtitle").textContent = `Run ${d.id} on ${t.name}`;
+  const stateTxt = d.state === "running" ? `running · ${d.stage}` : d.state;
+  const kv = [["State", stateTxt], ["Dataset", d.params.dataset], ["Step", `${d.step} / ${d.max_steps}`],
+    ["Loss", d.last_loss!=null ? d.last_loss.toFixed(4) : "–"], ["Elapsed", fmtS(d.elapsed_s)], ["ETA", d.state === "running" ? fmtS(d.eta_s) : "–"],
+    ["Batch", d.params.batch_size ?? 32], ["Horizon", d.params.action_horizon ?? 16]];
+  $("#jkv").replaceChildren(...kv.map(([k, v]) => el("div", {}, el("span", {}, k), el("b", {}, String(v)))));
+  $("#jprog").style.width = `${d.max_steps ? 100 * d.step / d.max_steps : 0}%`;
+  lossChart($("#lchart"), d.loss, d.max_steps);
+  $("#jstop").hidden = !["running", "queued"].includes(d.state);
+  setMsg("#jmsg", d.error, !!d.error);
+  const lg = $("#jlog"), atEnd = lg.scrollTop + lg.clientHeight >= lg.scrollHeight - 20;
+  lg.textContent = (d.log || []).join("\n") || "–"; if (atEnd) lg.scrollTop = lg.scrollHeight;
+  renderCheckpoints(t, d);
+}
+$("#jstop").onclick = async () => { if (!confirm("Stop this fine-tune run? Saved checkpoints are kept.")) return;
+  try { await api(AG(G.sel, `jobs/${G.job}/stop`), {}); } catch (e) { setMsg("#jmsg", e.message, true); } };
+
+function renderCheckpoints(t, d) {
+  const evals = G.jobs.filter(j => j.kind === "eval" && j.params.job === d.id);
+  const rows = (d.checkpoints || []).map(c => {
+    const ev = evals.find(e => e.params.checkpoint === c.name);
+    const evBtn = el("button", {class: "ghost", style: "padding:3px 9px;font-size:12px", onclick: async () => {
+      try { await api(AG(t.name, "jobs"), {kind: "eval", job: d.id, checkpoint: c.name, traj_ids: [0], steps: 400}); gpoll(true); } catch (e) { setMsg("#jmsg", e.message, true); } }},
+      ev ? (ev.state === "running" ? "evaluating…" : ev.metrics?.mse!=null ? `MSE ${ev.metrics.mse.toFixed(2)} · MAE ${ev.metrics.mae?.toFixed(2)}` : ev.state) : "Open-loop eval");
+    const sendBtn = el("button", {class: "ghost", style: "padding:3px 9px;font-size:12px", onclick: async () => {
+      try { await api(AG("thor", "checkpoints/pull"), {trainer: t.name, job: d.id, checkpoint: c.name}); setMsg("#jmsg", `Copying ${c.name} to Thor: watch the Policy tab.`); } catch (e) { setMsg("#jmsg", e.message, true); } }}, "Send to Thor");
+    return el("tr", {}, el("td", {}, c.name), el("td", {class: "num"}, String(c.step)), el("td", {class: "num"}, `${(c.size_mb/1024).toFixed(1)} GB`),
+      el("td", {style: "text-align:right;white-space:nowrap"}, evBtn, " ", t.name === "thor" ? "" : sendBtn));
+  });
+  $("#cklist").replaceChildren(...(rows.length ? rows : [el("tr", {}, el("td", {colspan: 4, class: "empty"}, "None yet: one is saved every " + (d.params.save_steps || 1000) + " steps."))]));
+  const done = evals.filter(e => e.state === "done").slice(0, 1)[0];
+  const box = $("#evalres");
+  if (done && box.dataset.id !== done.id) { box.dataset.id = done.id;
+    api(AG(t.name, `jobs/${done.id}/plots`)).then(names => box.replaceChildren(
+      el("div", {class: "note"}, `Open-loop eval of ${done.params.checkpoint} on episode 0: ${done.metrics?.mse!=null ? `MSE ${done.metrics.mse.toFixed(3)}, MAE ${done.metrics.mae?.toFixed(3)}` : "no metrics"}.`),
+      el("div", {class: "plots"}, ...names.map(n => el("img", {src: AG(t.name, `jobs/${done.id}/plots/${n}`), alt: n, loading: "lazy"})))));
+  }
+}
+
+$("#tstart").onclick = async () => {
+  const f = Object.fromEntries(new FormData($("#trf")));
+  if (!f.dataset) return setMsg("#tmsg", "Record a dataset first (Operate tab).", true);
+  const body = {kind: "train", dataset: f.dataset, base_model: f.base_model, max_steps: +f.max_steps, batch_size: +f.batch_size,
+    save_steps: +f.save_steps, action_horizon: +f.action_horizon, arm_action: f.arm_action, learning_rate: +f.learning_rate};
+  if (f.task.trim()) body.task = f.task.trim();
+  try { const j = await api(AG(f.trainer, "jobs"), body); G.sel = f.trainer; G.job = j.id; setMsg("#tmsg", `Started ${j.id} on ${f.trainer}.`); gpoll(true); }
+  catch (e) { setMsg("#tmsg", e.message, true); }
+};
+
+/* loss curve: one series, log-scaled y, crosshair + tooltip */
+function lossChart(box, loss, maxSteps) {
+  const pts = (loss || []).filter(p => p[1] > 0);
+  if (!pts.length) { box.replaceChildren(el("div", {class: "empty"}, "The loss curve appears after the first logged steps.")); return; }
+  const W = 800, H = 220, L = 52, R = 12, T = 10, B = 24, sv = (t, a) => { const e = document.createElementNS("http://www.w3.org/2000/svg", t); for (const [k, v] of Object.entries(a)) e.setAttribute(k, v); return e; };
+  const xmax = Math.max(maxSteps || 0, pts[pts.length - 1][0], 1);
+  let lo = Math.log10(Math.min(...pts.map(p => p[1]))), hi = Math.log10(Math.max(...pts.map(p => p[1])));
+  lo = Math.floor(lo * 2) / 2; hi = Math.ceil(hi * 2) / 2; if (hi - lo < 0.5) hi = lo + 0.5;
+  const X = s => L + (W - L - R) * s / xmax, Y = v => T + (H - T - B) * (hi - Math.log10(v)) / (hi - lo);
+  const svg = sv("svg", {viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: "none", role: "img", "aria-label": "training loss by step"});
+  for (let e = Math.ceil(lo); e <= hi; e += 1) for (const m of [1, 2, 5]) { const v = m * 10 ** e; if (Math.log10(v) < lo || Math.log10(v) > hi) continue;
+    svg.append(sv("line", {x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: "var(--grid)", "vector-effect": "non-scaling-stroke"}));
+    const tx = sv("text", {x: L - 6, y: Y(v) + 3.5, "text-anchor": "end", class: "axis"}); tx.textContent = v >= 1 ? v.toFixed(0) : v.toPrecision(1); svg.append(tx); }
+  for (let i = 0; i <= 4; i++) { const s = Math.round(xmax * i / 4); const tx = sv("text", {x: X(s), y: H - 6, "text-anchor": i === 0 ? "start" : i === 4 ? "end" : "middle", class: "axis"}); tx.textContent = s; svg.append(tx); }
+  svg.append(sv("path", {d: pts.map((p, i) => `${i ? "L" : "M"}${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join(""), fill: "none", stroke: "var(--leader)", "stroke-width": 2, "stroke-linejoin": "round", "vector-effect": "non-scaling-stroke"}));
+  const lastP = pts[pts.length - 1];
+  svg.append(sv("circle", {cx: X(lastP[0]), cy: Y(lastP[1]), r: 4, fill: "var(--leader)", stroke: "var(--surface)", "stroke-width": 2}));
+  const hov = sv("line", {y1: T, y2: H - B, stroke: "var(--ink2)", "stroke-dasharray": "3 3", "vector-effect": "non-scaling-stroke", visibility: "hidden"}); svg.append(hov);
+  const tip = el("div", {class: "tip", hidden: ""});
+  svg.addEventListener("mousemove", ev => { const r = svg.getBoundingClientRect(); const s = (ev.clientX - r.left) / r.width * W;
+    const step = (s - L) / (W - L - R) * xmax; let best = pts[0]; for (const p of pts) if (Math.abs(p[0] - step) < Math.abs(best[0] - step)) best = p;
+    hov.setAttribute("x1", X(best[0])); hov.setAttribute("x2", X(best[0])); hov.setAttribute("visibility", "visible");
+    tip.hidden = false; tip.textContent = `step ${best[0]} · loss ${best[1].toFixed(4)}${best[2] ? ` · lr ${best[2].toExponential(1)}` : ""}`;
+    tip.style.left = Math.min(r.width - tip.offsetWidth, Math.max(0, X(best[0]) / W * r.width + 10)) + "px"; tip.style.top = "8px"; });
+  svg.addEventListener("mouseleave", () => { hov.setAttribute("visibility", "hidden"); tip.hidden = true; });
+  box.replaceChildren(el("div", {class: "ttl note", style: "margin:4px 0"}, "Training loss (log scale) by step"), svg, tip);
+}
+
+/* ------------------------------------------------------------------ policy tab */
+let P = {agent: null, ck: null, srv: null, formInit: false};
+async function policyPoll() {
+  const online = G.trainers.filter(t => t.online);
+  const asel = $("#pagent");
+  fillSelect(asel, G.trainers.map(t => ({value: t.name, label: `${t.name}${t.online ? "" : " (offline)"} · ${t.url.replace(/^https?:\/\//, "")}`})), asel.value || last?.settings?.policy?.agent || "thor");
+  P.agent = asel.value;
+  await fillDatasets(["#rpds"]);
+  const t = G.trainers.find(x => x.name === P.agent);
+  if (!t?.online) { $("#srvbadge").textContent = "offline"; $("#srvbadge").className = "badge crit"; setMsg("#srvmsg", t ? `${t.name}: ${t.error || "offline"}` : "", true); return; }
+  const [cks, srv] = await Promise.all([api(AG(t.name, "checkpoints")), api(AG(t.name, "serve"))]);
+  P.srv = srv;
+  const b = $("#srvbadge"); b.textContent = srv.ready ? `serving ${srv.checkpoint}` : srv.running ? "loading model…" : "stopped"; b.className = "badge " + (srv.ready ? "good" : srv.running ? "warn" : "");
+  const rows = cks.local.map(c => el("tr", {},
+    el("td", {}, Object.assign(el("input", {type: "radio", name: "pck", value: c.id, style: "width:auto", onchange: () => P.ck = c.id}), {checked: P.ck === c.id || (!P.ck && srv.checkpoint === c.id)})),
+    el("td", {}, el("div", {}, c.id), el("div", {class: "note", style: "margin:0"}, c.meta?.dataset ? `${c.meta.dataset} · cams ${c.meta.cameras?.join(", ")} · ${c.meta.arm_action} · H${c.meta.action_horizon}` : "no rebot_meta.json")),
+    el("td", {class: "num"}, `${(c.size_mb/1024).toFixed(1)} GB`),
+    el("td", {}, el("button", {class: "ghost", style: "padding:3px 8px;font-size:12px", onclick: async () => {
+      if (!confirm(`Delete ${c.id} from ${t.name}?`)) return; try { await apiX("DELETE", AG(t.name, "checkpoints/" + c.id)); gpoll(true); } catch (e) { setMsg("#srvmsg", e.message, true); } }}, "Delete"))));
+  for (const [id, p] of Object.entries(cks.pulls || {})) if (p.state !== "done" || !cks.local.some(c => c.id === id))
+    rows.push(el("tr", {}, el("td", {}), el("td", {}, id, el("div", {class: "note", style: "margin:0"}, p.state === "pulling" ? `copying… ${(p.bytes/1e9).toFixed(1)}${p.total ? " / " + (p.total/1e9).toFixed(1) : ""} GB` : `${p.state}: ${p.error || ""}`)), el("td"), el("td")));
+  $("#pcks").replaceChildren(...(rows.length ? rows : [el("tr", {}, el("td", {colspan: 4, class: "empty"}, "No checkpoints here yet: train one, then “Send to Thor”."))]));
+  if (!P.ck && srv.checkpoint) P.ck = srv.checkpoint;
+  $("#srvstart").disabled = srv.running; $("#srvstop").disabled = !srv.running;
+  const lg = $("#srvlog"); lg.textContent = (srv.log || []).join("\n") || "–"; lg.scrollTop = lg.scrollHeight;
+  renderCamMap(srv.meta);
+}
+$("#srvstart").onclick = async () => { const ck = P.ck || document.querySelector("input[name=pck]:checked")?.value;
+  if (!ck) return setMsg("#srvmsg", "Pick a checkpoint.", true);
+  try { await api(AG(P.agent, "serve/start"), {checkpoint: ck}); setMsg("#srvmsg", "Loading the model (first load can take a minute)…"); gpoll(true); } catch (e) { setMsg("#srvmsg", e.message, true); } };
+$("#srvstop").onclick = async () => { if (last?.policy?.active) return setMsg("#srvmsg", "Stop the run on the arm first.", true);
+  try { await api(AG(P.agent, "serve/stop"), {}); gpoll(true); } catch (e) { setMsg("#srvmsg", e.message, true); } };
+$("#rpprep").onclick = async () => { try { const j = await api(AG(P.agent, "datasets/prepare"), {dataset: $("#rpds").value}); setMsg("#srvmsg", `Converting ${$("#rpds").value} on ${P.agent} (${j.id}). Then press “Serve replay”.`); } catch (e) { setMsg("#srvmsg", e.message, true); } };
+$("#rpserve").onclick = async () => { try { await api(AG(P.agent, "serve/start"), {replay: $("#rpds").value, execution_horizon: 16}); gpoll(true); } catch (e) { setMsg("#srvmsg", e.message, true); } };
+
+function renderCamMap(meta) {
+  const box = $("#pcammap"), cams = meta?.cameras || [];
+  const key = cams.join(",") + "|" + (last?.cameras || []).map(c => c.name).join(",");
+  if (box.dataset.key === key) return; box.dataset.key = key;
+  const saved = last?.settings?.policy?.camera_map || {};
+  const names = [...new Set((last?.cameras || []).filter(c => c.live).map(c => c.name))];
+  box.replaceChildren(...(cams.length ? cams.map(m => { const s = el("select", {"data-cam": m, style: "width:auto"}); fillSelect(s, names.map(n => ({value: n, label: n})), saved[m] || (names.includes(m) ? m : names[0]));
+    s.onchange = () => setMiniCams(true); return el("label", {}, `policy camera “${m}” ←`, s); }) : [el("span", {}, "Start a policy server to map its cameras.")]));
+  setMiniCams(TAB === "policy");
+}
+function camMap() { return Object.fromEntries([...document.querySelectorAll("#pcammap select")].map(s => [s.dataset.cam, s.value])); }
+function setMiniCams(on) {
+  const box = $("#pcams"), want = on ? Object.values(camMap()) : [];
+  const keyNow = want.join(","); if (box.dataset.key === keyNow) return; box.dataset.key = keyNow;
+  // snapshots, not MJPEG: each MJPEG stream holds one of the browser's ~6 connections to the dashboard
+  box.replaceChildren(...want.map(n => el("img", {"data-cam": n, alt: n})));
+  refreshMiniCams();
+}
+let miniBusy = false;
+function refreshMiniCams() {
+  if (TAB !== "policy" || miniBusy) return;
+  const imgs = [...document.querySelectorAll("#pcams img")]; if (!imgs.length) return;
+  miniBusy = true; let left = imgs.length;
+  for (const im of imgs) { const n = new Image(); n.onload = n.onerror = () => { if (n.naturalWidth) im.src = n.src; if (--left === 0) miniBusy = false; };
+    n.src = `/snapshot/${encodeURIComponent(im.dataset.cam)}.jpg?t=${Date.now()}`; }
+}
+setInterval(refreshMiniCams, 300);
+function policyBody(dry) {
+  const f = Object.fromEntries(new FormData($("#pf")));
+  return {agent: P.agent, task: f.task, camera_map: camMap(), execution_horizon: +f.execution_horizon, max_s: +f.max_s, max_step_deg: +f.max_step_deg, dry_run: dry};
+}
+$("#pdry").onclick = async () => { try { await api("/api/policy/start", policyBody(true)); setMsg("#pmsg", ""); } catch (e) { setMsg("#pmsg", e.message, true); } };
+$("#prun").onclick = async () => {
+  if (!confirm("Run the policy on the real arm? It first moves slowly to the first predicted pose. Keep the workspace clear and a hand near STOP (space).")) return;
+  try { await api("/api/policy/start", policyBody(false)); setMsg("#pmsg", ""); } catch (e) { setMsg("#pmsg", e.message, true); } };
+$("#pstop").onclick = async () => { const on = last?.policy?.active; await api("/api/policy/stop", {}).catch(() => {}); if (on) cmd("pause"); };
+
+let pPredKey = "";
+function renderPolicyLive(s) {
+  if (TAB !== "policy") return;
+  const p = s.policy, a = s.arm;
+  if (!P.formInit && s.settings?.policy) { P.formInit = true; const sp = s.settings.policy;
+    for (const k of ["task", "execution_horizon", "max_s", "max_step_deg"]) $(`#pf [name=${k}]`).value = sp[k] ?? ""; }
+  const b = $("#polbadge"); b.textContent = p.active ? (p.dry_run ? "dry run" : p.phase) : "idle"; b.className = "badge " + (p.active ? (p.dry_run ? "warn" : "good") : "");
+  const ready = a.state === "connected" && a.has_follower && P.srv?.ready;
+  $("#prun").disabled = $("#pdry").disabled = p.active || !ready;
+  if (!p.active && !$("#pmsg").classList.contains("err"))
+    setMsg("#pmsg", !a.has_follower ? "Connect the follower on the Operate tab." : a.state === "teleop" ? "Pause teleop first." : !P.srv?.ready ? "Start the policy server first." : p.message);
+  else if (p.active) setMsg("#pmsg", p.message);
+  const kv = [["Server", p.server || "–"], ["Chunks", p.chunks], ["Latency", p.latency_ms!=null ? `${p.latency_ms} ms` : "–"], ["Elapsed", p.elapsed_s!=null ? `${p.elapsed_s} s` : "–"], ["Loop", `${a.hz} Hz`]];
+  $("#pkv").replaceChildren(...kv.map(([k, v]) => el("div", {}, el("span", {}, k), el("b", {}, String(v)))));
+  const pr = p.pred, key = pr ? JSON.stringify(pr.values[0]) + p.chunks : "";
+  if (key === pPredKey) return; pPredKey = key;
+  $("#pkey").hidden = !pr;
+  if (!pr) { $("#pcharts").replaceChildren(); return; }
+  const sv = (t, at) => { const e = document.createElementNS("http://www.w3.org/2000/svg", t); for (const [k, v] of Object.entries(at)) e.setAttribute(k, v); return e; };
+  $("#pcharts").replaceChildren(...pr.names.map((n, j) => {
+    const vals = pr.values.map(r => r[j]), st = pr.state[j], W = 300, H = 70;
+    let lo = Math.min(...vals, st), hi = Math.max(...vals, st); if (hi - lo < 4) { const m = (hi + lo) / 2; lo = m - 2; hi = m + 2; }
+    const X = i => 4 + (W - 8) * i / Math.max(1, vals.length - 1), Y = v => 6 + (H - 12) * (hi - v) / (hi - lo);
+    const svg = sv("svg", {viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: "none", role: "img", "aria-label": `${n} predicted chunk`});
+    svg.append(sv("line", {x1: 0, x2: W, y1: Y(st), y2: Y(st), stroke: "var(--follower)", "stroke-width": 2, "stroke-dasharray": "5 4", "vector-effect": "non-scaling-stroke"}));
+    if (pr.h < vals.length) svg.append(sv("line", {x1: X(pr.h - 1), x2: X(pr.h - 1), y1: 0, y2: H, stroke: "var(--grid)", "stroke-width": 2, "vector-effect": "non-scaling-stroke"}));
+    svg.append(sv("path", {d: vals.map((v, i) => `${i ? "L" : "M"}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(""), fill: "none", stroke: "var(--leader)", "stroke-width": 2, "vector-effect": "non-scaling-stroke"}));
+    return el("div", {class: "chart"}, el("div", {class: "ttl"}, el("b", {}, n.replace(".pos", "")), el("span", {}, `now ${st.toFixed(1)}° → ${vals[vals.length - 1].toFixed(1)}°`)), svg);
+  }));
+}
+
 poll(); setInterval(poll, 200);
-if (location.hash === "#data") showTab(true);
+if (["#data","#train","#policy"].includes(location.hash)) showTab(location.hash.slice(1));
 </script>
 </body>
 </html>

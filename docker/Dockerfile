@@ -46,7 +46,8 @@ RUN printf 'torch==2.11.0\ntorchvision==0.26.0\n' > /tmp/torch-pin.txt \
     && uv pip install --constraint /tmp/torch-pin.txt --extra-index-url ${TORCH_INDEX} --index-strategy unsafe-best-match \
         -e "${REPO_DIR}/lerobot[${LEROBOT_EXTRAS}]" \
         "fastapi>=0.110" "uvicorn[standard]>=0.29" pyyaml \
-        "motorbridge==0.6.1" "motorbridge-smart-servo==0.0.4" "python-can>=4.2"
+        "motorbridge==0.6.1" "motorbridge-smart-servo==0.0.4" "python-can>=4.2" \
+        pyzmq msgpack msgpack-numpy
 
 # Seeed plugins with --no-deps, so they can't swap the lerobot fork for the PyPI release.
 # The gripper zero-check tolerance is widened 5 -> 8 deg, as on the arm this was tested with.
