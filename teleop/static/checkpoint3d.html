@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Checkpoint vs recording · reBot B601</title>
+<style>
+:root{--page:#f9f9f9;--surface:#fff;--ink:#191919;--ink2:#666;--line:#e4e4e4;--pred:#257de0;--rec:#f47230}
+@media (prefers-color-scheme:dark){:root{--page:#0b0b0b;--surface:#191919;--ink:#efefef;--ink2:#9c9c9c;--line:#2c2c2c;--pred:#338ced;--rec:#e76624}}
+body{margin:0;background:var(--page);color:var(--ink);font:14px/1.45 system-ui,sans-serif}
+main{max-width:1200px;margin:0 auto;padding:16px;display:grid;gap:12px}
+h1{font-size:18px;margin:0}p{margin:0;color:var(--ink2)}
+canvas#v{width:100%;height:min(62vh,560px);display:block;background:var(--surface);border:1px solid var(--line);border-radius:8px;touch-action:none;cursor:grab}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+button{font:inherit;padding:6px 14px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+input[type=range]{flex:1;min-width:200px}
+.key i{display:inline-block;width:12px;height:4px;border-radius:2px;margin-right:6px;vertical-align:middle}
+table{border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{padding:3px 12px 3px 0;text-align:right}th:first-child,td:first-child{text-align:left}th{color:var(--ink2);font-weight:500}
+</style>
+</head>
+<body>
+<main>
+  <h1 id="title">Checkpoint vs recording</h1>
+  <p id="sub">Open-loop check on an episode the model did not train on. Nothing here moves the robot.</p>
+  <canvas id="v" role="img" aria-label="3D arm: the recorded command as the solid arm, the checkpoint's prediction as a blue ghost"></canvas>
+  <div class="row"><button id="play">▶ Play</button><input id="scrub" type="range" min="0" max="1" step="1" value="0" aria-label="frame"><span id="time">0.0 s</span></div>
+  <div class="row"><span class="key"><i style="background:#bdd938"></i>recorded command (what the operator did)</span><span class="key"><i style="background:var(--pred)"></i>checkpoint's prediction (blue ghost)</span><span style="color:var(--ink2)">Drag to rotate, scroll to zoom, double-click to reset.</span></div>
+  <table id="tbl"></table>
+</main>
+<script src="robot3d.js"></script>
+<script>
+// ?src=<json>: {label, fps, names[7], dirs[7], gt[frames][7], pred[frames][7] or null} in leader-frame degrees
+(async () => {
+  const $ = s => document.querySelector(s), src = new URLSearchParams(location.search).get("src") || "val/latest.json";
+  let d; try { d = await (await fetch(src)).json(); } catch (e) { $("#sub").textContent = "Could not load " + src + ": " + e.message; return; }
+  $("#title").textContent = d.label || "Checkpoint vs recording";
+  const r = new Robot3D($("#v")); if (!r.ok) { $("#sub").textContent = "This browser has no WebGL2."; return; }
+  await r.load("robot3d/b601.bin");
+  const n = d.gt.length, fps = d.fps || 30, q = row => Robot3D.fromLeaderDeg(row, d.dirs), names = d.names.map(x => x.replace(".pos", ""));
+  $("#scrub").max = n - 1;
+  function show(i) { i = Math.max(0, Math.min(n - 1, Math.round(i))); const g = d.gt[i], p = d.pred[i];
+    r.setPose(q(g)); r.setGhost(p ? q(p) : null); $("#scrub").value = i; $("#time").textContent = (i/fps).toFixed(1) + " s · frame " + i;
+    $("#tbl").innerHTML = "<tr><th>Joint (deg)</th>" + names.map(x => `<th>${x}</th>`).join("") + "</tr>" +
+      "<tr><td>recorded</td>" + g.map(v => `<td>${v.toFixed(1)}</td>`).join("") + "</tr>" +
+      "<tr><td>predicted</td>" + (p ? p.map(v => `<td>${v.toFixed(1)}</td>`).join("") : names.map(() => "<td>–</td>").join("")) + "</tr>" +
+      "<tr><td>difference</td>" + (p ? p.map((v, j) => `<td>${(v - g[j]).toFixed(1)}</td>`).join("") : names.map(() => "<td>–</td>").join("")) + "</tr>"; }
+  let playing = false, t0 = 0, i0 = 0;
+  const step = now => { if (!playing) return; const i = i0 + (now - t0)/1000*fps; if (i >= n - 1) { show(n - 1); playing = false; $("#play").textContent = "▶ Play"; return; } show(i); requestAnimationFrame(step); };
+  $("#play").onclick = () => { playing = !playing; $("#play").textContent = playing ? "❚❚ Pause" : "▶ Play";
+    if (playing) { i0 = +$("#scrub").value >= n - 2 ? 0 : +$("#scrub").value; t0 = performance.now(); requestAnimationFrame(step); } };
+  $("#scrub").oninput = e => { playing = false; $("#play").textContent = "▶ Play"; show(+e.target.value); };
+  show(0);
+})();
+</script>
+</body>
+</html>
