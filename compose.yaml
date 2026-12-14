@@ -50,3 +50,20 @@ services:
     logging:
       driver: json-file
       options: {max-size: "20m", max-file: "3"}
+
+  # Optional: motorbridge ws_gateway for MotorBridge Studio (https://motorbridge.github.io/motorbridge-studio/).
+  # Talks to the follower motors directly - do not run it while teleop or recording is connected.
+  #   docker compose --profile motorbridge up -d motorbridge
+  # Loopback only: reach it from another machine with  ssh -L 9002:127.0.0.1:9002 <host>
+  motorbridge:
+    profiles: ["motorbridge"]
+    image: rebot-one-compose:latest
+    user: "${RUN_UID:-1000}:${RUN_GID:-1000}"
+    network_mode: host
+    command: ["motorbridge-gateway", "--", "--bind", "127.0.0.1:${MOTORBRIDGE_PORT:-9002}",
+              "--vendor", "robstride", "--transport", "socketcan",
+              "--channel", "${MOTORBRIDGE_CHANNEL:-can0}", "--dt-ms", "20"]
+    restart: "no"
+    logging:
+      driver: json-file
+      options: {max-size: "20m", max-file: "3"}

@@ -118,12 +118,62 @@ For the B601-DM on a Damiao USB-CAN adapter, use
 
 For a leader-only check, set *Follower adapter* to **none**. The UI then just reads the leader.
 
+### 8. Record a dataset (optional)
+
+`lerobot-record` runs in the same image. It needs the arm, the CAN bus and the cameras to itself, so
+stop the UI first. If another service holds the cameras (`fuser -v /dev/video*`), stop that too.
+
+```bash
+docker compose stop teleop
+
+docker compose run --rm teleop lerobot-record \
+  --robot.type=seeed_b601_rs_follower --robot.port=can0 --robot.id=follower1 \
+  --robot.max_relative_target=10 \
+  --robot.cameras="{ wrist: {type: opencv, index_or_path: 0, width: 640, height: 480, fps: 30} }" \
+  --teleop.type=rebot_arm_102_leader --teleop.port=/dev/ttyUSB0 --teleop.id=rebot_arm_102_leader \
+  --dataset.repo_id=<hf_user>/rebot_b601_pick_place \
+  --dataset.single_task="Pick up the object and place it in the box" \
+  --dataset.num_episodes=20 --dataset.episode_time_s=30 --dataset.reset_time_s=15 \
+  --dataset.fps=30 --dataset.push_to_hub=false
+
+docker compose up -d teleop
+```
+
+- Each episode records for `episode_time_s` while you drive the follower with the leader, followed by
+  `reset_time_s` to reset the scene.
+- Inside the container the arrow-key and Esc shortcuts don't work, so episodes run on the timers. Press
+  Ctrl-C to stop early, and add `--resume=true` to add more episodes later.
+- Datasets are saved under `~/.cache/huggingface/lerobot/<repo_id>` on the host. To upload one, use
+  `--dataset.push_to_hub=true` after `hf auth login`.
+- `index_or_path` is the OpenCV index (`/dev/video0` is `0`). For more cameras, add entries such as
+  `front: {type: opencv, index_or_path: 2, …}`.
+
 ## Safety
 
 - Keep the workspace clear when you connect, start teleop and disconnect: all three move the follower.
 - The UI has no login by default. Anyone who can reach the port can drive the arm. Set `DASHBOARD_TOKEN`
   in `.env` and run `docker compose up -d`; the UI then asks for the token once.
 - The follower driver monitors motor temperatures. On over-temperature, teleop pauses itself.
+
+## MotorBridge Studio (optional)
+
+For testing single motors (scan, enable, MIT, position and velocity commands), the image includes
+[motorbridge](https://github.com/motorbridge/motorbridge)'s `ws_gateway`. It works with the hosted
+[MotorBridge Studio](https://motorbridge.github.io/motorbridge-studio/) web UI.
+
+```bash
+docker compose --profile motorbridge up -d motorbridge     # RobStride on $MOTORBRIDGE_CHANNEL (default can0)
+ssh -N -L 9002:127.0.0.1:9002 <user>@<host>                # on your laptop, if the arm is on another machine
+# open https://motorbridge.github.io/motorbridge-studio/ -> ws://127.0.0.1:9002, Vendor RobStride, socketcan, Scan
+docker compose --profile motorbridge stop motorbridge
+```
+
+From the command line:
+`docker compose exec teleop motorbridge-cli scan --vendor robstride --transport socketcan --channel can0 --start-id 1 --end-id 7`.
+
+The gateway drives the motors directly, so don't use it while teleop or recording is connected. It
+listens on loopback only. Leave `MOTORBRIDGE_WS_TOKEN` unset: an empty value makes the gateway reject
+every connection with 401.
 
 ## Configuration (`.env`)
 
@@ -135,6 +185,7 @@ For a leader-only check, set *Follower adapter* to **none**. The UI then just re
 | `RUN_UID` / `RUN_GID` | your ids | The container runs as you, so calibration and settings files stay yours |
 | `DIALOUT_GID` / `VIDEO_GID` | host groups | Serial and camera access |
 | `HOME_DIR` / `REPO_DIR` | `$HOME` / repo | Mounted at the same paths inside the container |
+| `MOTORBRIDGE_CHANNEL` / `MOTORBRIDGE_PORT` | `can0` / `9002` | CAN interface and loopback port for the optional motorbridge gateway |
 
 UI settings (ports, ids, camera names and resolutions) are saved in `run/teleop.json`.
 
@@ -148,6 +199,9 @@ UI settings (ports, ids, camera names and resolutions) are saved in `run/teleop.
 | Camera tile says *cannot open* | Another process holds the camera (check with `fuser -v /dev/video0`). Stop it, or point `CAMERA_HUB` at it if it serves MJPEG. |
 | `can0: DOWN` | `sudo ./scripts/setup_can.sh` |
 | Leader not found | `ls /dev/serial/by-id/`, then pick the right port in the UI. Your user needs to be in the `dialout` group. |
+| Leader shows up in `lsusb` as `1a86:7523` but there is no `/dev/ttyUSB*` | The kernel has no CH340 driver (`ch341`). Some Jetson kernels ship without it, so build or install the `ch341` module for your kernel. |
+| `'datasets' is required but not installed` | The image predates the `dataset` extra. Rebuild it with `docker compose build`. |
+| Several CAN interfaces (Jetson) | Jetson's onboard CAN ports appear as `can0`–`can3` (`mttcan`), and a PCAN-USB gets the next number. `./setup.sh` prints the driver for each interface. Use the `pcan` one in the UI and in `--robot.port`. |
 
 Logs: `docker compose logs -f teleop`.
 

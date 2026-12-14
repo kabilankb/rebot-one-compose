@@ -26,14 +26,20 @@ set -a; . ./.env; set +a
 mkdir -p run "$HOME_DIR/.cache/huggingface/lerobot/calibration"
 
 echo "--- hardware check"
-ls /dev/ttyUSB* /dev/ttyACM* 2>/dev/null | sed 's/^/serial: /' || echo "serial: none (plug in the reBot Arm 102 leader)"
-if ip link show can0 >/dev/null 2>&1; then
-  ip -details link show can0 | grep -q "state UP\|,UP" && echo "can0: up" || echo "can0: DOWN -> sudo ./scripts/setup_can.sh"
-else
-  echo "can0: not found (B601-RS needs a socketcan adapter, e.g. PCAN-USB)"
+serial=$(ls /dev/ttyUSB* /dev/ttyACM* 2>/dev/null || true)
+if [ -n "$serial" ]; then echo "$serial" | sed 's/^/serial: /'; else echo "serial: none (plug in the reBot Arm 102 leader)"; fi
+cans=$(ls /sys/class/net 2>/dev/null | grep -E '^(v?can|slcan)[0-9]+$' || true)
+if [ -z "$cans" ]; then
+  echo "can: none found (B601-RS needs a socketcan adapter, e.g. PCAN-USB)"
 fi
+for c in $cans; do
+  drv=$(basename "$(readlink -f /sys/class/net/$c/device/driver 2>/dev/null)" 2>/dev/null || true)
+  if ip link show "$c" | grep -q "state UP\|,UP"; then st=up; else st="DOWN -> sudo ./scripts/setup_can.sh $c"; fi
+  echo "can: $c ${drv:+($drv) }$st"
+done
 ls /dev/video* 2>/dev/null | sed 's/^/camera: /' || echo "camera: none"
-ls "$HOME_DIR/.cache/huggingface/lerobot/calibration/"*/* 2>/dev/null | sed 's/^/calibration: /' || echo "calibration: none yet (see README: Calibrate)"
+cal=$(find "$HOME_DIR/.cache/huggingface/lerobot/calibration" -name '*.json' 2>/dev/null | sed "s|$HOME_DIR/.cache/huggingface/lerobot/calibration/||" || true)
+if [ -n "$cal" ]; then echo "$cal" | sed 's/^/calibration: /'; else echo "calibration: none yet (see README: Calibrate)"; fi
 
 docker compose up -d --build
 echo "--- reBot teleop UI: http://$(hostname -I | awk '{print $1}'):${DASHBOARD_PORT}"

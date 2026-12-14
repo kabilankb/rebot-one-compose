@@ -13,7 +13,7 @@ ARG TORCH_INDEX=https://download.pytorch.org/whl/cu128
 # Seeed plugins, pinned (both MIT). B601 follower: DM (Damiao) + RS (RobStride) variants.
 ARG SEEED_B601_REF=0da1a1a5575905d77823227003ffee7672059780
 ARG REBOT_LEADER_REF=8514914a645f6f5cb23e941d12ceaf85bc6e5c79
-ARG LEROBOT_EXTRAS=hardware,damiao,feetech
+ARG LEROBOT_EXTRAS=hardware,damiao,feetech,dataset
 
 ENV DEBIAN_FRONTEND=noninteractive \
     PYTHONUNBUFFERED=1 \
