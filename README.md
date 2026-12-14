@@ -118,35 +118,37 @@ For the B601-DM on a Damiao USB-CAN adapter, use
 
 For a leader-only check, set *Follower adapter* to **none**. The UI then just reads the leader.
 
-### 8. Record a dataset (optional)
+### 8. Record, replay and visualize a dataset
 
-`lerobot-record` runs in the same image. It needs the arm, the CAN bus and the cameras to itself, so
-stop the UI first. If another service holds the cameras (`fuser -v /dev/video*`), stop that too.
+Three scripts cover the data-collection loop. Each runs in the same image and reads its ports from
+`.env`. The defaults are `FOLLOWER_PORT=can0` and `LEADER_PORT=/dev/ttyUSB0`. `record.sh` and
+`replay.sh` pause the UI while they use the arm and restart it when they finish.
 
 ```bash
-docker compose stop teleop
+# 1. Record 10 episodes with the leader arm (30 s each, plus 15 s to reset the scene)
+./scripts/record.sh <hf_user>/rebot_pick_place "Pick up the cube and place it in the box" 10
 
-docker compose run --rm teleop lerobot-record \
-  --robot.type=seeed_b601_rs_follower --robot.port=can0 --robot.id=follower1 \
-  --robot.max_relative_target=10 \
-  --robot.cameras="{ wrist: {type: opencv, index_or_path: 0, width: 640, height: 480, fps: 30} }" \
-  --teleop.type=rebot_arm_102_leader --teleop.port=/dev/ttyUSB0 --teleop.id=rebot_arm_102_leader \
-  --dataset.repo_id=<hf_user>/rebot_b601_pick_place \
-  --dataset.single_task="Pick up the object and place it in the box" \
-  --dataset.num_episodes=20 --dataset.episode_time_s=30 --dataset.reset_time_s=15 \
-  --dataset.fps=30 --dataset.push_to_hub=false
+# 2. Replay episode 0 on the follower (the leader isn't used, so keep the workspace clear)
+./scripts/replay.sh <hf_user>/rebot_pick_place 0
 
-docker compose up -d teleop
+# 3. Visualize episode 0: camera frames plus joint state and action, in the Rerun web viewer
+./scripts/viz.sh <hf_user>/rebot_pick_place 0
+#    The script prints an ssh -L line for your laptop, then the URL to open:
+#    http://127.0.0.1:9090/?url=rerun%2Bhttp%3A%2F%2F127.0.0.1%3A9876%2Fproxy
 ```
 
-- Each episode records for `episode_time_s` while you drive the follower with the leader, followed by
-  `reset_time_s` to reset the scene.
-- Inside the container the arrow-key and Esc shortcuts don't work, so episodes run on the timers. Press
-  Ctrl-C to stop early, and add `--resume=true` to add more episodes later.
-- Datasets are saved under `~/.cache/huggingface/lerobot/<repo_id>` on the host. To upload one, use
-  `--dataset.push_to_hub=true` after `hf auth login`.
-- `index_or_path` is the OpenCV index (`/dev/video0` is `0`). For more cameras, add entries such as
-  `front: {type: opencv, index_or_path: 2, …}`.
+- **Cameras.** Set them with `REC_CAMERAS`. The default is one camera, `wrist`, on `/dev/video0`
+  (`index_or_path` is the OpenCV index). For two cameras:
+  `REC_CAMERAS="{ wrist: {type: opencv, index_or_path: 0, width: 640, height: 480, fps: 30}, front: {type: opencv, index_or_path: 2, width: 640, height: 480, fps: 30} }"`.
+  `record.sh` stops if another program holds a camera.
+- **Episodes.** Change the timing with `EPISODE_S` and `RESET_S`. Add `RESUME=true` to add episodes to an
+  existing dataset, or `PUSH=true` to upload it to the Hub at the end (after `hf auth login`). Inside
+  the container the arrow-key and Esc shortcuts don't work, so episodes run on the timers. Press
+  Ctrl-C to stop early.
+- **Storage.** Datasets are saved under `~/.cache/huggingface/lerobot/<hf_user>/<dataset>` on the host.
+- **Visualizing.** `viz.sh` streams to the viewer and writes nothing to disk. (Saving an `.rrd` file with
+  `--save` takes about 1 GB per minute of 640×480 video.) A torchcodec warning at start is harmless:
+  decoding falls back to PyAV.
 
 ## Safety
 
@@ -185,6 +187,8 @@ every connection with 401.
 | `RUN_UID` / `RUN_GID` | your ids | The container runs as you, so calibration and settings files stay yours |
 | `DIALOUT_GID` / `VIDEO_GID` | host groups | Serial and camera access |
 | `HOME_DIR` / `REPO_DIR` | `$HOME` / repo | Mounted at the same paths inside the container |
+| `FOLLOWER_PORT` / `LEADER_PORT` | `can0` / `/dev/ttyUSB0` | Ports used by `scripts/record.sh` and `replay.sh` (also `FOLLOWER_TYPE`, `FOLLOWER_ID`, `LEADER_ID`, `MAX_STEP_DEG`) |
+| `REC_CAMERAS` | one `wrist` camera on index 0 | LeRobot camera dict for `scripts/record.sh` |
 | `MOTORBRIDGE_CHANNEL` / `MOTORBRIDGE_PORT` | `can0` / `9002` | CAN interface and loopback port for the optional motorbridge gateway |
 
 UI settings (ports, ids, camera names and resolutions) are saved in `run/teleop.json`.
@@ -199,8 +203,9 @@ UI settings (ports, ids, camera names and resolutions) are saved in `run/teleop.
 | Camera tile says *cannot open* | Another process holds the camera (check with `fuser -v /dev/video0`). Stop it, or point `CAMERA_HUB` at it if it serves MJPEG. |
 | `can0: DOWN` | `sudo ./scripts/setup_can.sh` |
 | Leader not found | `ls /dev/serial/by-id/`, then pick the right port in the UI. Your user needs to be in the `dialout` group. |
-| Leader shows up in `lsusb` as `1a86:7523` but there is no `/dev/ttyUSB*` | The kernel has no CH340 driver (`ch341`). Some Jetson kernels ship without it, so build or install the `ch341` module for your kernel. |
-| `'datasets' is required but not installed` | The image predates the `dataset` extra. Rebuild it with `docker compose build`. |
+| Leader shows up in `lsusb` as `1a86:7523` but there is no `/dev/ttyUSB*` | The kernel has no CH340 driver (`ch341`). Jetson Thor's 6.8 Tegra kernel ships without it. Run `./scripts/build_ch341.sh` to build and load it. |
+| `'datasets' is required but not installed` / `No module named 'rerun'` | The image predates the `dataset`/`viz` extras. Run `docker compose build`, then `docker compose up -d`. |
+| Rerun viewer opens but shows only the welcome page | Open it with the `?url=…` from `viz.sh`, through the `ssh -L` tunnel. The viewer streams from `127.0.0.1:9876`. |
 | Several CAN interfaces (Jetson) | Jetson's onboard CAN ports appear as `can0`–`can3` (`mttcan`), and a PCAN-USB gets the next number. `./setup.sh` prints the driver for each interface. Use the `pcan` one in the UI and in `--robot.port`. |
 
 Logs: `docker compose logs -f teleop`.
