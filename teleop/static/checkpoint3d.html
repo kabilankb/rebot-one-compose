@@ -31,6 +31,7 @@ table{border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{padding:3
 <script>
 // ?src=<json>: {label, fps, names[7], dirs[7], gt[frames][7], pred[frames][7] or null} in leader-frame degrees
 (async () => {
+  if (new URLSearchParams(location.search).get("embed")) { document.querySelector("#sub").hidden = true; document.querySelector("main").style.padding = "8px"; document.body.style.background = "transparent"; }
   const $ = s => document.querySelector(s), src = new URLSearchParams(location.search).get("src") || "val/latest.json";
   let d; try { d = await (await fetch(src)).json(); } catch (e) { $("#sub").textContent = "Could not load " + src + ": " + e.message; return; }
   $("#title").textContent = d.label || "Checkpoint vs recording";

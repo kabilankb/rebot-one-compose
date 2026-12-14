@@ -900,6 +900,18 @@ def policy_stop(request: Request):
     return {"ok": True}
 
 
+@app.get("/api/replays")
+def replays():
+    """Checkpoint-vs-recording files for the 3D replay (teleop/static/val/*.json, see static/checkpoint3d.html)."""
+    out = []
+    for f in sorted((STATIC / "val").glob("*.json"), key=lambda f: f.stat().st_mtime, reverse=True):
+        try:
+            out.append({"file": f"val/{f.name}", "label": json.loads(f.read_text()).get("label") or f.stem})
+        except (OSError, ValueError):
+            continue
+    return {"replays": out}
+
+
 @app.get("/")
 def index():
     return FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-cache"})

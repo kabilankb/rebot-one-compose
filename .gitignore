@@ -2,3 +2,4 @@
 run/
 __pycache__/
 *.py[cod]
+teleop/static/val/

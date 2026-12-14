@@ -281,6 +281,12 @@ textarea{width:100%;font:12px var(--mono);color:var(--ink);background:var(--page
     </section>
   </div>
   <div style="display:grid;gap:16px;align-content:start;min-width:0">
+    <section id="rpl3d" hidden>
+      <h2>Step 0 · Offline check: checkpoint vs a recording, in 3D</h2>
+      <div class="note" style="margin-top:0">Replays an episode the model did not train on. Solid arm: what the operator did. Blue ghost: what the checkpoint predicted. Nothing here moves the robot.</div>
+      <label style="margin-top:6px">Checkpoint replay<select id="rplsel"></select></label>
+      <iframe id="rplframe" title="Checkpoint replay in 3D" style="width:100%;height:760px;border:1px solid var(--line);border-radius:8px;margin-top:8px;background:var(--page)" loading="lazy"></iframe>
+    </section>
     <section>
       <h2>Run on the arm <span class="badge" id="polbadge" style="margin-left:auto">idle</span></h2>
       <div class="minicams" id="pcams"></div>
@@ -292,8 +298,8 @@ textarea{width:100%;font:12px var(--mono);color:var(--ink);background:var(--page
         <label>Max change per tick (deg)<input name="max_step_deg" type="number" min="0.5" max="20" step="0.5"></label>
       </form>
       <div class="btns">
-        <button class="ghost" id="pdry">Dry run (predict only)</button>
-        <button class="go" id="prun">Run on arm</button>
+        <button class="ghost" id="pdry">Step 1 · Simulate in 3D (arm stays still)</button>
+        <button class="go" id="prun">Step 2 · Run on the real arm</button>
       </div>
       <div class="btns"><button id="pstop" class="stop">STOP (space)</button></div>
       <div class="msg" id="pmsg"></div>
@@ -302,7 +308,7 @@ textarea{width:100%;font:12px var(--mono);color:var(--ink);background:var(--page
         <div class="keys"><span class="key"><i style="background:#bdd938"></i>arm now</span><span class="key"><i style="background:var(--leader)"></i>predicted chunk: ghost arm and gripper path</span><span class="note" id="p3dnote" style="margin:0">Drag to rotate, scroll to zoom, double-click to reset.</span></div></div>
       <div class="charts" id="pcharts"></div>
       <div id="pkey" hidden style="margin-top:6px"><span class="key"><i style="background:var(--leader)"></i>predicted chunk (command)</span><span class="key"><i style="background:var(--follower)"></i>state when predicted</span></div>
-      <div class="note">The follower must be connected and holding (Operate tab), with teleop paused. The arm first moves slowly to the first predicted pose, then follows each chunk at the dataset rate while the next one is computed. Every target is limited per tick and by the follower's own limits. Space, STOP or PAUSE end the run; the follower then holds.</div>
+      <div class="note"><b>Step 1</b> runs the model on the live cameras and joint readings and shows each predicted chunk on the 3D arm and the plots; no command is sent. When the ghost arm heads where you expect, use <b>Step 2</b>. The follower must be connected and holding (Operate tab), with teleop paused. The arm first moves slowly to the first predicted pose, then follows each chunk at the dataset rate while the next one is computed. Every target is limited per tick and by the follower's own limits. Space, STOP or PAUSE end the run; the follower then holds.</div>
     </section>
   </div>
 </div>
@@ -478,6 +484,7 @@ function showTab(t) {
   if (t !== "data") for (const v of document.querySelectorAll("#vids video")) v.pause();
   if (t === "train" || t === "policy") gpoll(true);
   setMiniCams(t === "policy");
+  if (t === "policy") loadReplays();
   history.replaceState(null, "", t === "op" ? "#" : "#" + t);
 }
 for (const k of ["op","data","train","policy"]) $("#tab-"+k).onclick = () => showTab(k);
@@ -821,6 +828,10 @@ $("#prun").onclick = async () => {
 $("#pstop").onclick = async () => { const on = last?.policy?.active; await api("/api/policy/stop", {}).catch(() => {}); if (on) cmd("pause"); };
 
 let pPredKey = "", p3dKey = null;
+async function loadReplays() { try { const r = (await api("/api/replays")).replays; $("#rpl3d").hidden = !r.length; if (!r.length) return;
+    const sel = $("#rplsel"), keep = sel.value; sel.replaceChildren(...r.map(x => el("option", {value: x.file}, x.label))); if (r.some(x => x.file === keep)) sel.value = keep;
+    const want = "/static/checkpoint3d.html?embed=1&src=" + encodeURIComponent(sel.value); if (!$("#rplframe").src.endsWith(want)) $("#rplframe").src = want; } catch (e) {} }
+$("#rplsel").onchange = () => { $("#rplframe").src = "/static/checkpoint3d.html?embed=1&src=" + encodeURIComponent($("#rplsel").value); };
 function renderPolicyLive(s) {
   if (TAB !== "policy") return;
   const p = s.policy, a = s.arm;
