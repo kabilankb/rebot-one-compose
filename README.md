@@ -227,6 +227,10 @@ GR00T's ReplayPolicy over the same ZMQ path.
 - **Memory.** NVIDIA quotes about 35 GB of GPU memory for default fine-tuning (projector + action
   head). On the GB10, batch 32 used about 70 GB of the 128 GB unified memory at 3.0 s/step. A 24 GB
   laptop GPU is too small.
+- **3D view.** The Policy tab draws the arm in 3D: its pose now, plus the predicted chunk as a blue ghost arm
+  with the gripper's path. The Data tab shows the recorded pose at the playback cursor. The model is Seeed
+  Studio's B601-RS URDF, simplified by `scripts/build_robot3d_asset.py` (licence in
+  `teleop/static/robot3d/NOTICE.txt`). The gripper opening is approximate.
 - **Disk.** A checkpoint is about 12.6 GB without optimizer state (fp32 weights). Thor needs that much
   free space for each checkpoint you copy to it.
 - **Network.** The agents have no login unless `AGENT_TOKEN` is set. Keep port 8810 on a trusted LAN.

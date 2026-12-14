@@ -1,0 +1,26 @@
+b601.bin is a simplified copy (about 90,000 triangles) of the visual meshes of the reBot Arm B601-RS URDF
+"00-arm-rs_asm-v3" by Seeed Studio, with the joint frames from the same URDF. Part colours were added here.
+Sources: https://github.com/Seeed-Projects/reBot-Isaacsim and https://github.com/Seeed-Projects/lerobot-robot-seeed-b601
+Rebuild it with scripts/build_robot3d_asset.py. The original files are under this licence:
+
+The MIT License (MIT)
+
+Copyright (c) Seeed Technology Co., Ltd.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.

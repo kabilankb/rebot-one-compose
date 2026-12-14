@@ -28,6 +28,7 @@ from urllib.parse import urlparse
 import cv2
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, Response, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 
 from . import policy as pol
 from . import recorder as rec
@@ -511,7 +512,8 @@ class Arm:
                            "frames": len(r["actions"])} if r else None, "message": self.message, "error": self.error,
                 "has_follower": self.follower is not None, "config": self.cfg, "hz": round(self.hz, 1),
                 "loop_ms": round(self.loop_ms, 1), "leader": self.leader_pos, "follower": self.follower_pos,
-                "sent": self.sent, "limits": self.leader_ranges, "errors": self.errors}
+                "sent": self.sent, "limits": self.leader_ranges, "errors": self.errors,
+                "directions": getattr(self, "directions", None) or None}  # leader frame -> motor degrees, once connected
 
 
 arm = Arm()
@@ -530,6 +532,7 @@ arm.policy = policy
 
 # ====================================================================== http
 app = FastAPI(title="reBot teleop")
+app.mount("/static", StaticFiles(directory=STATIC), name="static")  # robot3d.js + the 3D model
 
 
 @app.on_event("startup")

@@ -104,6 +104,8 @@ pre.log{background:var(--page);border:1px solid var(--line);border-radius:8px;pa
 .plots{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:8px;margin-top:8px}.plots img{width:100%;border:1px solid var(--line);border-radius:6px;background:#fff}
 textarea{width:100%;font:12px var(--mono);color:var(--ink);background:var(--page);border:1px solid var(--line);border-radius:6px;padding:6px 8px}
 .minicams{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}.minicams img{width:100%;aspect-ratio:4/3;object-fit:contain;background:#000;border-radius:6px}
+.r3d{margin-top:10px}.r3d canvas{width:100%;height:380px;display:block;border:1px solid var(--line);border-radius:8px;background:var(--page);touch-action:none;cursor:grab}
+.r3d .keys{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;margin-top:6px}
 </style>
 </head>
 <body>
@@ -193,6 +195,8 @@ textarea{width:100%;font:12px var(--mono);color:var(--ink);background:var(--page
       <input type="range" id="scrub" min="0" max="1" step="0.001" value="0" aria-label="episode time">
       <span class="time" id="ptime">0.0 / 0.0 s</span>
     </div>
+    <div class="r3d" id="d3dbox" hidden><canvas id="d3d" role="img" aria-label="3D view of the arm at this moment of the episode"></canvas>
+      <div class="keys"><span class="key"><i style="background:#bdd938"></i>recorded arm pose (follower state)</span><span class="note" id="d3dnote" style="margin:0">Drag to rotate, scroll to zoom, double-click to reset.</span></div></div>
     <div class="charts" id="charts"></div>
     <div id="chartkey" hidden style="margin-top:6px"><span class="key"><i style="background:var(--leader)"></i>action (leader command)</span><span class="key"><i style="background:var(--follower)"></i>state (follower)</span><span class="note" style="margin-left:6px">Hover a chart for values. Click it to jump there.</span></div>
     <div class="btns" id="epbtns" hidden>
@@ -294,12 +298,15 @@ textarea{width:100%;font:12px var(--mono);color:var(--ink);background:var(--page
       <div class="btns"><button id="pstop" class="stop">STOP (space)</button></div>
       <div class="msg" id="pmsg"></div>
       <div class="kv" id="pkv"></div>
+      <div class="r3d"><canvas id="p3d" role="img" aria-label="3D view of the arm: its pose now, and the predicted chunk as a blue ghost"></canvas>
+        <div class="keys"><span class="key"><i style="background:#bdd938"></i>arm now</span><span class="key"><i style="background:var(--leader)"></i>predicted chunk: ghost arm and gripper path</span><span class="note" id="p3dnote" style="margin:0">Drag to rotate, scroll to zoom, double-click to reset.</span></div></div>
       <div class="charts" id="pcharts"></div>
       <div id="pkey" hidden style="margin-top:6px"><span class="key"><i style="background:var(--leader)"></i>predicted chunk (command)</span><span class="key"><i style="background:var(--follower)"></i>state when predicted</span></div>
       <div class="note">The follower must be connected and holding (Operate tab), with teleop paused. The arm first moves slowly to the first predicted pose, then follows each chunk at the dataset rate while the next one is computed. Every target is limited per tick and by the follower's own limits. Space, STOP or PAUSE end the run; the follower then holds.</div>
     </section>
   </div>
 </div>
+<script src="/static/robot3d.js"></script>
 <script>
 "use strict";
 const $ = s => document.querySelector(s);
@@ -499,6 +506,13 @@ async function openDataset(repo) {
   } catch(e) { $("#eplist").replaceChildren(el("div",{class:"empty"},e.message)); }
 }
 const JOINT_LABEL = n => n.replace(/\.pos$/,"");
+// 3D arm view (static/robot3d.js). Leader-frame degrees x joint directions = follower motor degrees = URDF joint angles.
+const DIRS0 = {shoulder_pan:1, shoulder_lift:1, elbow_flex:-1, wrist_flex:-1, wrist_yaw:-1, wrist_roll:1, gripper:6}, R3 = {};
+const dirsOf = s => JOINTS.map(j => s?.arm?.directions?.[j] ?? DIRS0[j]);
+function r3d(id) { if (R3[id]) return R3[id]; const r = R3[id] = new Robot3D($("#" + id)), note = $("#" + id + "note");
+  if (!r.ok) note.textContent = "This browser has no WebGL2, so the 3D view is off.";
+  else r.load("/static/robot3d/b601.bin").catch(e => { note.textContent = "3D model failed to load: " + e.message; });
+  return r; }
 async function openEpisode(repo, ep) {
   for (const b of $(p2).children) b.classList?.toggle("on", b.dataset?.ep == ep);
   $("#eptitle").textContent = `${repo} · episode ${ep}`;
@@ -512,6 +526,8 @@ async function openEpisode(repo, ep) {
       return el("figure",{}, vid, el("figcaption",{},name)); })
     : [el("div",{class:"empty"},"This episode has no camera videos.")]));
   $("#player").hidden = false; $("#scrub").max = dur; $("#scrub").value = 0; $("#chartkey").hidden = false; $("#epbtns").hidden = false;
+  const sn = d.series["observation.state"]?.names || [], si = JOINTS.map(j => sn.indexOf(j + ".pos"));
+  cur.si = si.every(i => i >= 0) ? si : null; $("#d3dbox").hidden = !cur.si; if (cur.si) r3d("d3d"); // only datasets with the B601's 7 joints
   drawCharts(d); seek(0);
 }
 function vlist() { return [...document.querySelectorAll("#vids video")]; }
@@ -520,6 +536,8 @@ function seek(t) { const d = cur.data; if (!d) return; const dur = d.length/d.fp
   setCursor(t); }
 function setCursor(t) { const d = cur.data; if (!d) return; const dur = d.length/d.fps;
   $("#scrub").value = t; $("#ptime").textContent = `${t.toFixed(1)} / ${dur.toFixed(1)} s`;
+  if (cur.si && R3.d3d?.model) { const v = d.series["observation.state"].values, i = Math.min(d.length - 1, Math.round(t*d.fps));
+    R3.d3d.setPose(Robot3D.fromMotorDeg(cur.si.map(k => v[k][i]))); } // state is already in motor degrees
   for (const ln of document.querySelectorAll(".chart line.cur")) { const x = t/dur*W; ln.setAttribute("x1",x); ln.setAttribute("x2",x); } }
 let raf = 0, playing = false, playT0 = 0, playStart = 0;
 function play(on) { const d = cur.data; if (!d) return; playing = on; $("#play").textContent = on ? "❚❚ Pause" : "▶ Play";
@@ -802,7 +820,7 @@ $("#prun").onclick = async () => {
   try { await api("/api/policy/start", policyBody(false)); setMsg("#pmsg", ""); } catch (e) { setMsg("#pmsg", e.message, true); } };
 $("#pstop").onclick = async () => { const on = last?.policy?.active; await api("/api/policy/stop", {}).catch(() => {}); if (on) cmd("pause"); };
 
-let pPredKey = "";
+let pPredKey = "", p3dKey = null;
 function renderPolicyLive(s) {
   if (TAB !== "policy") return;
   const p = s.policy, a = s.arm;
@@ -817,6 +835,10 @@ function renderPolicyLive(s) {
   const kv = [["Server", p.server || "–"], ["Chunks", p.chunks], ["Latency", p.latency_ms!=null ? `${p.latency_ms} ms` : "–"], ["Elapsed", p.elapsed_s!=null ? `${p.elapsed_s} s` : "–"], ["Loop", `${a.hz} Hz`]];
   $("#pkv").replaceChildren(...kv.map(([k, v]) => el("div", {}, el("span", {}, k), el("b", {}, String(v)))));
   const pr = p.pred, key = pr ? JSON.stringify(pr.values[0]) + p.chunks : "";
+  const r3 = r3d("p3d");
+  if (r3.model) { const dirs = dirsOf(s), ix = pr ? JOINTS.map(j => pr.names.indexOf(j + ".pos")) : null, has = a.follower && Object.keys(a.follower).length;
+    if (has) r3.setPose(Robot3D.fromLeaderDeg(JOINTS.map(j => a.follower[j]), dirs)); else if (pr) r3.setPose(Robot3D.fromLeaderDeg(ix.map(k => pr.state[k]), dirs));
+    if (key !== p3dKey) { p3dKey = key; r3.play(pr ? pr.values.map(row => Robot3D.fromLeaderDeg(ix.map(k => row[k]), dirs)) : null, 30); } }
   if (key === pPredKey) return; pPredKey = key;
   $("#pkey").hidden = !pr;
   if (!pr) { $("#pcharts").replaceChildren(); return; }
