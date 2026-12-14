@@ -16,6 +16,12 @@ and Seeed's B601 / reBot Arm 102 drivers.
   comes back automatically after a reboot.
 - **Teleop in the browser.** Connect, Start teleop, PAUSE (Space/Esc), Disconnect. Leader and follower
   joints update live, with the loop rate shown (about 50 Hz).
+- **Record, replay and review in the same page.**
+  - *Record a dataset* writes LeRobot v3 episodes (the follower state, the leader action and the chosen
+    cameras as H.264) straight from the live teleop loop, with episode and reset timers.
+  - The **Data** tab lists your datasets and plays an episode's cameras in sync with plots of every joint
+    (action and state).
+  - *Replay on follower* moves the follower slowly to the episode's first pose, then plays it back.
 - **Live cameras.** Every USB camera is picked up automatically and streamed as MJPEG. Cameras can be
   plugged in after start. If another service already owns a camera, the UI can relay it from an MJPEG
   hub instead.
@@ -119,6 +125,20 @@ For the B601-DM on a Damiao USB-CAN adapter, use
 For a leader-only check, set *Follower adapter* to **none**. The UI then just reads the leader.
 
 ### 8. Record, replay and visualize a dataset
+
+**From the dashboard:**
+1. On the **Operate** tab, start teleop. Then, under *Record a dataset*, enter a dataset name
+   (`<hf_user>/<name>`), a task description, the number of episodes, episode and reset lengths, and the
+   cameras. Press **Start recording**.
+2. While recording you can press *Save episode now*, *Discard & re-record*, *Skip reset* or *Stop session*.
+   Recording into an existing dataset adds episodes to it, as long as the cameras, joints and fps match.
+3. On the **Data** tab, pick the dataset and an episode. The camera videos play in sync with the joint
+   plots: blue is the action (leader command) and orange is the state (follower). Hover a plot for
+   values, and click it to jump there.
+4. To replay, connect the follower, pause teleop, and press **Replay on follower** on the Data tab.
+   PAUSE (Space or Esc) stops it.
+
+**From the command line,** with the same dataset format:
 
 Three scripts cover the data-collection loop. Each runs in the same image and reads its ports from
 `.env`. The defaults are `FOLLOWER_PORT=can0` and `LEADER_PORT=/dev/ttyUSB0`. `record.sh` and

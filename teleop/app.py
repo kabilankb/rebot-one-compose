@@ -1,7 +1,9 @@
-"""reBot One Compose: teleoperation + camera web UI for the Seeed reBot B601 arm.
+"""reBot One Compose: teleoperation, data collection and dataset viewer for the Seeed reBot B601 arm.
 
   - cameras: every /dev/videoN is captured (MJPG) and served as MJPEG streams, or relayed from CAMERA_HUB
   - arm: reBot Arm 102 leader -> B601 follower loop, with leader-only (no follower) mode for checking
+  - record: LeRobot v3 datasets from the live loop (teleop/recorder.py); replay an episode on the follower
+  - data: browse datasets, play episode videos with joint plots
 
 Hardware calls all happen on one control thread; HTTP handlers only set flags and read snapshots.
 """
@@ -18,6 +20,8 @@ from pathlib import Path
 import cv2
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, Response, StreamingResponse
+
+from . import recorder as rec
 
 log = logging.getLogger("teleop")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -37,6 +41,8 @@ DEFAULTS = {
     "can_adapter": "socketcan",  # can0 = PCAN-USB socketcan; "damiao" = Damiao USB-CAN serial (/dev/ttyACM*)
     "max_relative_target": 10.0,
     "fps": 50,
+    "record": {"repo_id": "local/rebot_demo", "task": "", "num_episodes": 10, "episode_s": 30, "reset_s": 15,
+               "fps": 30, "cameras": []},
     "cameras": {},  # path -> {"enabled": bool, "width": int, "height": int, "fps": int, "name": str}
 }
 
@@ -280,6 +286,10 @@ class Arm:
         self.joint_limits: dict = {}
         self.leader_ranges: dict = {}
         self.directions: dict = {}
+        self.raw_action: dict = {}  # leader action as sent to send_action ("<joint>.pos", leader frame)
+        self.raw_obs: dict = {}  # follower observation as returned by get_observation (motor frame)
+        self.obs_time = 0.0
+        self.replay: dict | None = None  # {"actions", "fps", "phase", "t0", "start", "i", "label", "approach_s"}
         self._cmd: str | None = None
         self._lock = threading.Lock()
         threading.Thread(target=self._run, daemon=True, name="arm").start()
@@ -294,11 +304,28 @@ class Arm:
             elif cmd == "engage":
                 if self.follower is None:
                     raise HTTPException(409, "no follower connected")
+                if self.replay:
+                    raise HTTPException(409, "a replay is running: pause it first")
                 self.engaged = True
             elif cmd == "pause":
                 self.engaged = False
+                self.replay = None
             elif cmd == "disconnect":
                 self.engaged = False
+                self.replay = None
+            elif cmd == "replay":
+                if self.follower is None or self.state not in ("connected",):
+                    raise HTTPException(409, "connect the follower and pause teleop before replaying")
+                actions = (cfg or {}).get("actions") or []
+                start = {f"{j}.pos": v for j, v in self.follower_pos.items()}
+                if not actions or any(k not in start for k in actions[0]):
+                    raise HTTPException(409, "no follower position yet")
+                # move to the episode's first pose at most ~25 deg/s, then play at the dataset fps
+                dist = max(abs(actions[0][k] - start[k]) for k in actions[0])
+                self.replay = {"actions": actions, "fps": int(cfg["fps"]), "phase": "approach",
+                               "t0": time.perf_counter(), "start": start, "i": 0, "label": cfg.get("label", ""),
+                               "approach_s": min(8.0, max(1.0, dist / 25.0))}
+                return
             self._cmd = cmd
 
     # --- runs on the control thread only
@@ -352,7 +379,9 @@ class Arm:
                     log.warning("disconnect: %r", e)
         self.leader = self.follower = None
         self.engaged = False
+        self.replay = None
         self.leader_pos, self.follower_pos, self.sent = {}, {}, {}
+        self.raw_action, self.raw_obs = {}, {}
         self.hz = 0.0
 
     def _run(self):
@@ -387,7 +416,14 @@ class Arm:
                     if self.engaged:
                         sent = self.follower.send_action(action)
                         self.sent = {k.removesuffix(".pos"): float(v) for k, v in sent.items()}
+                        self.raw_action = dict(action)
+                    elif self.replay:
+                        target = self._replay_target()
+                        if target is not None:
+                            sent = self.follower.send_action(target)
+                            self.sent = {k.removesuffix(".pos"): float(v) for k, v in sent.items()}
                     obs = self.follower.get_observation()
+                    self.raw_obs, self.obs_time = dict(obs), time.time()
                     # motor frame -> leader frame (send_action multiplies by joint_directions)
                     self.follower_pos = {}
                     for k, v in obs.items():
@@ -395,19 +431,24 @@ class Arm:
                             j = k.removesuffix(".pos")
                             d = self.directions.get(j) or 1.0
                             self.follower_pos[j] = float(v) / d
-                self.state = "teleop" if self.engaged else "connected"
+                r = self.replay
+                self.state = "teleop" if self.engaged else "replay" if r else "connected"
                 self.message = ("follower following leader" if self.engaged else
+                                (f"replay {r['label']}: moving to the start pose" if r["phase"] == "approach" else
+                                 f"replay {r['label']}: frame {r['i'] + 1}/{len(r['actions'])}") if r else
                                 "follower holding" if self.follower else "leader only (no follower)")
                 self.errors = max(0, self.errors - 1)
             except BaseException as e:  # noqa: BLE001  (overheat is raised as KeyboardInterrupt)
                 if isinstance(e, KeyboardInterrupt):
                     self.engaged = False
+                    self.replay = None
                     self.message = "paused: follower over-temperature protection"
                 self.errors += 5
                 self.error = f"{type(e).__name__}: {e}"
                 log.warning("loop error: %s", self.error)
                 if self.errors > 50:  # sustained failure: stop driving the arm
                     self.engaged = False
+                    self.replay = None
                     self.message = "paused after repeated errors"
             self.loop_ms = (time.perf_counter() - t0) * 1e3
             n_win += 1
@@ -415,14 +456,43 @@ class Arm:
                 self.hz, t_win, n_win = n_win / (time.time() - t_win), time.time(), 0
             time.sleep(max(0.0, period - (time.perf_counter() - t0)))
 
+    def _replay_target(self) -> dict | None:
+        r = self.replay
+        now = time.perf_counter()
+        if r["phase"] == "approach":
+            a = min(1.0, (now - r["t0"]) / r["approach_s"])
+            first = r["actions"][0]
+            if a >= 1.0:
+                r["phase"], r["t0"] = "play", now
+            return {k: r["start"][k] + (first[k] - r["start"][k]) * a for k in first}
+        i = int((now - r["t0"]) * r["fps"])
+        if i >= len(r["actions"]):
+            self.replay = None
+            return None
+        r["i"] = i
+        return r["actions"][i]
+
     def info(self):
-        return {"state": self.state, "engaged": self.engaged, "message": self.message, "error": self.error,
+        r = self.replay
+        return {"state": self.state, "engaged": self.engaged,
+                "replay": {"label": r["label"], "phase": r["phase"], "frame": r["i"] + 1,
+                           "frames": len(r["actions"])} if r else None, "message": self.message, "error": self.error,
                 "has_follower": self.follower is not None, "config": self.cfg, "hz": round(self.hz, 1),
                 "loop_ms": round(self.loop_ms, 1), "leader": self.leader_pos, "follower": self.follower_pos,
                 "sent": self.sent, "limits": self.leader_ranges, "errors": self.errors}
 
 
 arm = Arm()
+
+
+def find_camera(name: str):
+    """Camera by name; if two share a name, prefer the one that is delivering frames."""
+    same = [c for c in list(cameras.values()) if c.name == name]
+    live = [c for c in same if c.jpeg and not c.error and c.fps > 0]
+    return (live or same or [None])[0]
+
+
+recorder = rec.Recorder(arm, find_camera)
 
 # ====================================================================== http
 app = FastAPI(title="reBot teleop")
@@ -465,7 +535,8 @@ def healthz():
 
 @app.get("/api/status")
 def status():
-    return {"arm": arm.info(), "ports": serial_ports(), "can": can_interfaces(),
+    return {"arm": arm.info(), "recorder": recorder.info(), "disk_free_gb": round(rec.disk_free_gb(), 1),
+            "ports": serial_ports(), "can": can_interfaces(),
             "cameras": [c.info() for c in sorted(cameras.values(), key=lambda c: c.path)],
             "devices": camera_devices(),
             "settings": {k: v for k, v in settings.items() if k != "cameras"},
@@ -477,6 +548,8 @@ async def arm_cmd(cmd: str, request: Request):
     check_token(request)
     if cmd not in ("connect", "engage", "pause", "disconnect"):
         raise HTTPException(404)
+    if cmd == "disconnect" and recorder.active:
+        raise HTTPException(409, "recording is running: stop it first")
     cfg = None
     if cmd == "connect":
         body = await request.json()
@@ -536,6 +609,78 @@ def snapshot(name: str):
     if not cam.jpeg:
         raise HTTPException(503, cam.error or "no frame yet")
     return Response(cam.jpeg, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/record/{cmd}")
+async def record_cmd(cmd: str, request: Request):
+    check_token(request)
+    cfg = None
+    if cmd == "start":
+        body = await request.json()
+        cfg = {k: body.get(k, settings["record"].get(k)) for k in
+               ("repo_id", "task", "num_episodes", "episode_s", "reset_s", "fps", "cameras")}
+        recorder.command("start", cfg)
+        settings["record"] = {**settings["record"], **recorder.cfg}
+        save_settings(settings)
+    else:
+        recorder.command(cmd)
+    return {"ok": True}
+
+
+def _repo(owner: str, name: str) -> str:
+    repo_id = f"{owner}/{name}"
+    try:
+        rec.dataset_root(repo_id)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+    return repo_id
+
+
+@app.get("/api/datasets")
+def datasets():
+    return {"datasets": rec.list_datasets(skip=recorder.cfg.get("repo_id") if recorder.active else None),
+            "home": str(rec.lerobot_home())}
+
+
+@app.get("/api/datasets/{owner}/{name}")
+def dataset_episodes(owner: str, name: str):
+    try:
+        return rec.list_episodes(_repo(owner, name))
+    except FileNotFoundError as e:
+        raise HTTPException(404, str(e)) from e
+
+
+@app.get("/api/datasets/{owner}/{name}/episode/{ep}")
+def dataset_episode(owner: str, name: str, ep: int):
+    try:
+        return rec.episode_data(_repo(owner, name), ep)
+    except FileNotFoundError as e:
+        raise HTTPException(404, str(e)) from e
+
+
+@app.post("/api/datasets/{owner}/{name}/episode/{ep}/replay")
+def dataset_replay(owner: str, name: str, ep: int, request: Request):
+    check_token(request)
+    repo_id = _repo(owner, name)
+    if recorder.active:
+        raise HTTPException(409, "recording is running")
+    if arm.follower is None:
+        raise HTTPException(409, "connect the follower first")
+    try:
+        actions, fps = rec.episode_actions(repo_id, ep, list(arm.follower.action_features))
+    except (FileNotFoundError, ValueError) as e:
+        raise HTTPException(400, str(e)) from e
+    arm.command("replay", {"actions": actions, "fps": fps, "label": f"{repo_id} #{ep}"})
+    return {"ok": True, "frames": len(actions), "fps": fps}
+
+
+@app.get("/data/{owner}/{name}/{path:path}")
+def dataset_file(owner: str, name: str, path: str):
+    root = rec.dataset_root(_repo(owner, name)).resolve()
+    f = (root / path).resolve()
+    if not str(f).startswith(str(root / "videos") + "/") or f.suffix != ".mp4" or not f.is_file():
+        raise HTTPException(404)
+    return FileResponse(f, media_type="video/mp4")
 
 
 @app.get("/")

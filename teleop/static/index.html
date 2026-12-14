@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>reBot One Compose · teleop</title>
+<title>reBot One Compose · dashboard</title>
 <style>
 :root{--page:#f9f9f9;--surface:#fff;--ink:#191919;--ink2:#666;--line:#e4e4e4;--grid:#efefef;
   --leader:#257de0;--follower:#f47230;--good:#0aac23;--warn:#fbb315;--crit:#dc3c3d;--btn:#191919;--btnink:#fff;
@@ -53,11 +53,52 @@ td.num,th.num{text-align:right;font-family:var(--mono);font-size:12.5px}
 .camcfg td{padding:4px 4px}.camcfg input,.camcfg select{padding:3px 6px;font-size:12px;width:auto}.camcfg input[type=checkbox]{width:auto}
 .stats{display:flex;gap:16px;font-size:12px;color:var(--ink2);margin-top:6px}
 .stats b{color:var(--ink);font-variant-numeric:tabular-nums}
+.tabs{display:flex;gap:4px;margin-left:8px}
+.tabs button{background:transparent;color:var(--ink2);border:1px solid transparent;padding:5px 12px}
+.tabs button.on{color:var(--ink);border-color:var(--line);background:var(--page)}
+.disk{font-variant-numeric:tabular-nums}.disk.low{color:var(--crit);font-weight:600}
+[hidden]{display:none!important}
+.recbar{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px;margin-top:10px;font-size:13px;border:1px solid var(--line)}
+.recbar.rec{border-color:var(--crit);background:color-mix(in srgb,var(--crit) 10%,var(--surface))}
+.recbar.reset{border-color:var(--warn);background:color-mix(in srgb,var(--warn) 12%,var(--surface))}
+.recbar .dot{width:10px;height:10px;border-radius:50%;background:var(--ink2);flex:none}
+.recbar.rec .dot{background:var(--crit);animation:blink 1s steps(2) infinite}
+.recbar.reset .dot{background:var(--warn)}
+@keyframes blink{50%{opacity:.25}}
+.prog{height:4px;background:var(--grid);border-radius:2px;margin-top:6px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--crit);width:0}
+.camchk{display:flex;flex-wrap:wrap;gap:6px 14px;grid-column:1/-1;font-size:12px;color:var(--ink2)}
+.camchk label{flex-direction:row;align-items:center;gap:5px;color:var(--ink)}
+.camchk input{width:auto}
+label.wide{grid-column:1/-1}
+#datamain{display:grid;grid-template-columns:330px minmax(0,1fr);gap:16px;padding:16px 20px;max-width:1700px;margin:0 auto}
+@media (max-width:1100px){#datamain{grid-template-columns:1fr}}
+.list{display:flex;flex-direction:column;gap:6px;max-height:42vh;overflow:auto}
+.item{border:1px solid var(--line);border-radius:8px;padding:8px 10px;cursor:pointer;background:var(--surface);text-align:left;font:inherit;color:inherit}
+.item:hover{border-color:var(--ink2)}.item.on{border-color:var(--leader);box-shadow:inset 3px 0 0 var(--leader)}
+.item .t{font-weight:600;font-size:13px;word-break:break-all}.item .d{font-size:12px;color:var(--ink2)}
+.vids{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:10px}
+.vids figure{margin:0;background:#000;border-radius:8px;overflow:hidden;position:relative}
+.vids video{display:block;width:100%;aspect-ratio:4/3;max-height:46vh;object-fit:contain;background:#000}
+.vids figcaption{position:absolute;left:8px;bottom:6px;color:#fff;font-size:12px;font-weight:600;text-shadow:0 1px 2px #000}
+.player{display:flex;align-items:center;gap:10px;margin:10px 0 4px}
+.player input[type=range]{flex:1;padding:0}
+.player .time{font:12px var(--mono);color:var(--ink2);min-width:120px;text-align:right}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:4px 16px;margin-top:8px}
+.chart{position:relative}
+.chart .ttl{font-size:12px;color:var(--ink2);display:flex;justify-content:space-between}
+.chart .ttl b{color:var(--ink);font-weight:600}
+.chart svg{display:block;width:100%;height:86px;cursor:crosshair}
+.chart .tip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:4px 7px;font:11.5px var(--mono);white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.12);z-index:2}
+.note{font-size:12px;color:var(--ink2);margin-top:6px}
 </style>
 </head>
 <body>
-<header><h1>reBot B601 teleop</h1><span class="badge" id="state">…</span><span class="right" id="updated"></span></header>
-<main>
+<header><h1>reBot B601</h1>
+  <nav class="tabs"><button id="tab-op" class="on">Operate</button><button id="tab-data">Data</button></nav>
+  <span class="badge" id="state">…</span><span class="badge" id="recstate" hidden>REC</span>
+  <span class="right"><span class="disk" id="disk"></span> · <span id="updated"></span></span></header>
+<main id="opmain">
   <div style="display:grid;gap:16px;align-content:start">
     <section>
       <h2>Cameras</h2>
@@ -76,7 +117,7 @@ td.num,th.num{text-align:right;font-family:var(--mono);font-size:12.5px}
         <label>Leader port<select name="leader_port"></select></label>
         <label>Leader calibration id<input name="leader_id"></label>
         <label>Follower arm<select name="follower_type"><option value="rs">B601-RS (RobStride)</option><option value="dm">B601-DM (Damiao)</option></select></label>
-        <label>Follower adapter<select name="can_adapter"><option value="socketcan">socketcan (can0)</option><option value="damiao">damiao USB-CAN (serial)</option><option value="">none: leader only</option></select></label>
+        <label>Follower adapter<select name="can_adapter"><option value="socketcan">socketcan (CAN interface)</option><option value="damiao">damiao USB-CAN (serial)</option><option value="">none: leader only</option></select></label>
         <label>Follower port<select name="follower_port"></select></label>
         <label>Follower calibration id<input name="follower_id"></label>
         <label>Max step per tick (deg)<input name="max_relative_target" type="number" step="0.5" min="0.5"></label>
@@ -92,12 +133,61 @@ td.num,th.num{text-align:right;font-family:var(--mono);font-size:12.5px}
       <div class="stats"><span>loop <b id="hz">–</b> Hz</span><span>tick <b id="ms">–</b> ms</span></div>
     </section>
     <section>
+      <h2>Record a dataset</h2>
+      <form id="rf">
+        <label class="wide">Dataset (user/name)<input name="repo_id" placeholder="local/rebot_pick_place" spellcheck="false"></label>
+        <label class="wide">Task (stored with every frame)<input name="task" placeholder="Pick up the cube and place it in the box"></label>
+        <label>Episodes<input name="num_episodes" type="number" min="1" max="1000"></label>
+        <label>Dataset fps<input name="fps" type="number" min="5" max="60"></label>
+        <label>Episode length (s)<input name="episode_s" type="number" min="1" step="1"></label>
+        <label>Reset time (s)<input name="reset_s" type="number" min="0" step="1"></label>
+        <div class="camchk" id="reccams"></div>
+      </form>
+      <div class="btns">
+        <button id="rstart" class="go">● Start recording</button>
+        <button id="rsave" class="ghost" hidden>Save episode now</button>
+        <button id="rnext" class="ghost" hidden>Skip reset</button>
+        <button id="rredo" class="ghost" hidden>Discard &amp; re-record</button>
+        <button id="rstop" class="ghost" hidden>Stop session</button>
+      </div>
+      <div class="recbar" id="recbar"><span class="dot"></span><div style="flex:1;min-width:0"><div id="rectext">Start teleop, then start recording. Episodes are saved as a LeRobot dataset.</div><div class="prog" id="recprog" hidden><i></i></div></div></div>
+      <div class="msg" id="rmsg"></div>
+    </section>
+    <section>
       <h2>Joints <span style="margin-left:auto"><span class="key"><i style="background:var(--leader)"></i>leader</span><span class="key"><i style="background:var(--follower)"></i>follower</span></span></h2>
       <table><thead><tr><th>Joint</th><th class="num">Leader °</th><th class="num">Follower °</th><th class="num">Δ</th><th>Range</th></tr></thead><tbody id="joints"></tbody></table>
       <div class="msg">Connect turns follower torque on and gently closes the gripper to check its zero. Disconnect moves the follower to its zero pose, then turns torque off.</div>
     </section>
   </div>
 </main>
+<div id="datamain" hidden>
+  <div style="display:grid;gap:16px;align-content:start">
+    <section>
+      <h2>Datasets <button class="ghost" id="dsreload" style="margin-left:auto;padding:3px 9px;font-size:12px">Refresh</button></h2>
+      <div class="list" id="dslist"><div class="empty">Loading…</div></div>
+      <div class="note" id="dshome"></div>
+    </section>
+    <section>
+      <h2>Episodes</h2>
+      <div class="list" id="eplist"><div class="empty">Pick a dataset.</div></div>
+    </section>
+  </div>
+  <section style="min-width:0">
+    <h2 id="eptitle">Episode</h2>
+    <div class="vids" id="vids"><div class="empty">Pick an episode to see its cameras and joint data.</div></div>
+    <div class="player" id="player" hidden>
+      <button class="ghost" id="play" style="padding:5px 12px">▶ Play</button>
+      <input type="range" id="scrub" min="0" max="1" step="0.001" value="0" aria-label="episode time">
+      <span class="time" id="ptime">0.0 / 0.0 s</span>
+    </div>
+    <div class="charts" id="charts"></div>
+    <div id="chartkey" hidden style="margin-top:6px"><span class="key"><i style="background:var(--leader)"></i>action (leader command)</span><span class="key"><i style="background:var(--follower)"></i>state (follower)</span><span class="note" style="margin-left:6px">Hover a chart for values. Click it to jump there.</span></div>
+    <div class="btns" id="epbtns" hidden>
+      <button id="replay">Replay on follower</button>
+      <span class="msg" id="replaymsg" style="margin:0;align-self:center"></span>
+    </div>
+  </section>
+</div>
 <script>
 "use strict";
 const $ = s => document.querySelector(s);
@@ -165,7 +255,7 @@ function track(lo, hi, vals) {
 function renderArm(s) {
   const a = s.arm, st = a.state;
   const [cls,label] = {disconnected:["","Disconnected"],connecting:["warn","Connecting…"],disconnecting:["warn","Disconnecting…"],connected:["good", a.has_follower?"Connected · paused":"Leader only"],
-    teleop:["good","TELEOP ACTIVE"],error:["crit","Error"]}[st] || ["",st];
+    teleop:["good","TELEOP ACTIVE"],replay:["warn","REPLAY"],error:["crit","Error"]}[st] || ["",st];
   const b = $("#state"); b.className = "badge "+cls; b.textContent = label;
   const m = $("#msg"); m.className = "msg" + (a.error && (st==="error"||a.errors) ? " err" : "");
   m.textContent = st==="error" ? a.error : (a.message || "") + (a.error && st!=="disconnected" ? `  ·  last error: ${a.error}` : "");
@@ -173,7 +263,7 @@ function renderArm(s) {
   const connected = st==="connected"||st==="teleop";
   $("#connect").disabled = !(st==="disconnected"||st==="error");
   $("#engage").disabled = !(st==="connected" && a.has_follower);
-  $("#pause").disabled = st!=="teleop";
+  $("#pause").disabled = !(st==="teleop"||st==="replay");
   $("#disconnect").disabled = !(connected||st==="connecting");
   for (const x of $("#f").elements) x.disabled = !(st==="disconnected"||st==="error");
 
@@ -192,6 +282,52 @@ function renderArm(s) {
       el("td",{class:"num"}, L==null||F==null?"–":(L-F).toFixed(1)), el("td",{}, track(lo,hi,[[L,"var(--leader)"],[F,"var(--follower)"]]))); }));
 }
 
+let recInit = false;
+function renderRec(s) {
+  const r = s.recorder, st = r.state, f = $("#rf").elements, armOk = s.arm.state==="teleop";
+  const active = !["idle","error"].includes(st);
+  if (!recInit) { const c = s.settings.record || {};
+    for (const k of ["repo_id","task","num_episodes","episode_s","reset_s","fps"]) if (c[k]!=null) f[k].value = c[k];
+    recInit = true; }
+  for (const x of f) x.disabled = active;
+  const names = [...new Set(s.cameras.filter(c=>c.live && c.fps>0).map(c=>c.name))], box = $("#reccams");
+  const want = active ? r.cameras : (box.dataset.sel ? JSON.parse(box.dataset.sel) : (s.settings.record?.cameras?.length ? s.settings.record.cameras : names));
+  const key = names.join("|")+"#"+active;
+  if (box.dataset.key !== key) { box.dataset.key = key;
+    box.replaceChildren(el("span",{},"Cameras:"), ...(names.length ? names.map(n => { const i = el("input",{type:"checkbox",value:n}); i.checked = want.includes(n); i.disabled = active;
+      i.onchange = () => { box.dataset.sel = JSON.stringify([...box.querySelectorAll("input:checked")].map(x=>x.value)); }; return el("label",{},i,n); }) : [el("span",{},"none live")])); }
+  $("#rstart").hidden = active; $("#rstart").disabled = !armOk || s.disk_free_gb < 2;
+  $("#rsave").hidden = st!=="recording"; $("#rredo").hidden = !(st==="recording"||st==="resetting");
+  $("#rnext").hidden = st!=="resetting"; $("#rstop").hidden = !active;
+  const bar = $("#recbar"), prog = $("#recprog");
+  bar.className = "recbar" + (st==="recording" ? " rec" : st==="resetting" ? " reset" : "");
+  prog.hidden = st!=="recording";
+  let t;
+  if (st==="recording") { t = `REC · ${r.repo_id} · episode ${r.episode_index} (${r.session_saved+1}/${r.num_episodes}) · ${r.elapsed.toFixed(1)} / ${r.episode_s} s · ${r.frames} frames · ${r.fps} fps` + (r.dropped ? ` · ${r.dropped} dropped` : "");
+    prog.firstElementChild.style.width = Math.min(100, r.elapsed/r.episode_s*100)+"%"; }
+  else if (st==="resetting") t = `Reset the scene: next episode in ${Math.ceil(r.reset_left)} s (${r.session_saved}/${r.num_episodes} saved)`;
+  else if (active) t = r.message || st;
+  else t = armOk ? "Ready: press Start recording." : (s.arm.has_follower ? "Press Start teleop first: recording follows the leader arm." : "Connect the arm and start teleop first.");
+  $("#rectext").textContent = t;
+  const m = $("#rmsg"); m.className = "msg" + (r.error ? " err" : "");
+  m.textContent = r.error ? r.error : (!active && r.message ? r.message : (s.disk_free_gb < 2 ? `Only ${s.disk_free_gb} GB free: free some disk space before recording.` : ""));
+  const b = $("#recstate"); b.hidden = !active; b.className = "badge " + (st==="recording" ? "crit" : "warn");
+  b.textContent = st==="recording" ? "REC" : st==="resetting" ? "Resetting" : st;
+  if (active) { $("#disconnect").disabled = true; }
+  if (lastRecState && lastRecState !== "idle" && st === "idle") dsDirty = true;
+  lastRecState = st;
+}
+let lastRecState = "", dsDirty = true;
+async function rcmd(c, body) { try { await api(`/api/record/${c}`, body ?? {}); poll(); } catch(e) { const m=$("#rmsg"); m.textContent=e.message; m.className="msg err"; } }
+$("#rstart").onclick = () => { const f = $("#rf").elements;
+  const cams = [...$("#reccams").querySelectorAll("input:checked")].map(x=>x.value);
+  rcmd("start", {repo_id:f.repo_id.value.trim(), task:f.task.value.trim(), num_episodes:+f.num_episodes.value, episode_s:+f.episode_s.value,
+    reset_s:+f.reset_s.value, fps:+f.fps.value, cameras:cams}); };
+$("#rsave").onclick = () => rcmd("save");
+$("#rnext").onclick = () => rcmd("next");
+$("#rredo").onclick = () => { if (confirm("Discard this episode and record it again?")) rcmd("rerecord"); };
+$("#rstop").onclick = () => { if (confirm("Stop the session? The current episode is saved if it has frames.")) rcmd("stop"); };
+
 function msg(t, err) { const m=$("#msg"); m.textContent=t; m.className="msg"+(err?" err":""); }
 async function cmd(c, body) { try { await api(`/api/arm/${c}`, body ?? {}); poll(); } catch(e) { msg(e.message, true); } }
 $("#f").elements.can_adapter.addEventListener("change", () => { formInit = true; poll(); });
@@ -207,9 +343,126 @@ addEventListener("keydown", e => { if ((e.code==="Space"||e.code==="Escape") && 
 
 let busy = false;
 async function poll() { if (busy) return; busy = true;
-  try { const s = await api("/api/status"); renderArm(s); renderCams(s); $("#updated").textContent = location.host + " · " + new Date().toLocaleTimeString(); }
+  try { const s = await api("/api/status"); last = s; renderArm(s); renderCams(s); renderRec(s); renderReplay(s);
+    const d = $("#disk"); d.textContent = `${s.disk_free_gb} GB free`; d.className = "disk" + (s.disk_free_gb < 5 ? " low" : "");
+    $("#updated").textContent = location.host + " · " + new Date().toLocaleTimeString(); }
   catch(e) { $("#updated").textContent = "offline: " + e.message; } finally { busy = false; } }
+let last = null;
+
+/* ------------------------------------------------------------------ tabs */
+function showTab(data) {
+  $("#opmain").hidden = data; $("#datamain").hidden = !data;
+  $("#tab-op").classList.toggle("on", !data); $("#tab-data").classList.toggle("on", data);
+  if (data && dsDirty) loadDatasets();
+  if (!data) for (const v of document.querySelectorAll("#vids video")) v.pause();
+  history.replaceState(null, "", data ? "#data" : "#");
+}
+$("#tab-op").onclick = () => showTab(false); $("#tab-data").onclick = () => showTab(true);
+
+/* ------------------------------------------------------------------ data browser */
+let cur = {repo:null, ep:null, data:null};
+async function loadDatasets() {
+  dsDirty = false;
+  try { const r = await api("/api/datasets");
+    $("#dshome").textContent = `Folder: ${r.home}`;
+    $("#dslist").replaceChildren(...(r.datasets.length ? r.datasets.map(d => el("button",{class:"item"+(d.repo_id===cur.repo?" on":""), onclick:()=>openDataset(d.repo_id)},
+      el("div",{class:"t"}, d.repo_id + (d.recording ? "  (recording…)" : "")),
+      el("div",{class:"d"}, `${d.episodes} ep · ${d.frames} frames · ${d.fps} fps · ${d.cameras.join(", ")||"no cameras"}${d.codec?" · "+d.codec:""}`)))
+      : [el("div",{class:"empty"},"No datasets yet. Record one on the Operate tab.")]));
+  } catch(e) { $("#dslist").replaceChildren(el("div",{class:"empty"},e.message)); }
+}
+$("#dsreload").onclick = loadDatasets;
+const [p1, p2] = ["#dslist", "#eplist"];
+async function openDataset(repo) {
+  cur.repo = repo; for (const b of $(p1).children) b.classList?.toggle("on", b.firstChild?.textContent?.startsWith(repo));
+  $("#eplist").replaceChildren(el("div",{class:"empty"},"Loading…"));
+  try { const r = await api(`/api/datasets/${repo}`);
+    $("#eplist").replaceChildren(...(r.episodes.length ? r.episodes.map(e => el("button",{class:"item","data-ep":e.index, onclick:()=>openEpisode(repo, e.index)},
+      el("div",{class:"t"}, `Episode ${e.index}`), el("div",{class:"d"}, `${e.seconds} s · ${e.length} frames${e.tasks.length?" · "+e.tasks.join("; "):""}`)))
+      : [el("div",{class:"empty"},"No finished episodes yet.")]));
+  } catch(e) { $("#eplist").replaceChildren(el("div",{class:"empty"},e.message)); }
+}
+const JOINT_LABEL = n => n.replace(/\.pos$/,"");
+async function openEpisode(repo, ep) {
+  for (const b of $(p2).children) b.classList?.toggle("on", b.dataset?.ep == ep);
+  $("#eptitle").textContent = `${repo} · episode ${ep}`;
+  let d; try { d = await api(`/api/datasets/${repo}/episode/${ep}`); } catch(e) { $("#vids").replaceChildren(el("div",{class:"empty"},e.message)); return; }
+  cur = {repo, ep, data:d};
+  const dur = d.length / d.fps;
+  const vids = Object.entries(d.videos);
+  $("#vids").replaceChildren(...(vids.length ? vids.map(([name,v]) => { const vid = el("video",{src:`${v.url}#t=${v.from},${v.to}`, preload:"auto", muted:"", playsinline:""});
+      vid.muted = true; vid.dataset.from = v.from; vid.dataset.to = v.to;
+      vid.addEventListener("error", () => { const fc = vid.parentElement.querySelector("figcaption"); fc.textContent = `${name}: this browser can't play ${v.codec||"this video"}`; });
+      return el("figure",{}, vid, el("figcaption",{},name)); })
+    : [el("div",{class:"empty"},"This episode has no camera videos.")]));
+  $("#player").hidden = false; $("#scrub").max = dur; $("#scrub").value = 0; $("#chartkey").hidden = false; $("#epbtns").hidden = false;
+  drawCharts(d); seek(0);
+}
+function vlist() { return [...document.querySelectorAll("#vids video")]; }
+function seek(t) { const d = cur.data; if (!d) return; const dur = d.length/d.fps; t = Math.max(0, Math.min(dur, t));
+  for (const v of vlist()) { const want = +v.dataset.from + t; if (Math.abs(v.currentTime - want) > 0.04) v.currentTime = want; }
+  setCursor(t); }
+function setCursor(t) { const d = cur.data; if (!d) return; const dur = d.length/d.fps;
+  $("#scrub").value = t; $("#ptime").textContent = `${t.toFixed(1)} / ${dur.toFixed(1)} s`;
+  for (const ln of document.querySelectorAll(".chart line.cur")) { const x = t/dur*W; ln.setAttribute("x1",x); ln.setAttribute("x2",x); } }
+let raf = 0, playing = false, playT0 = 0, playStart = 0;
+function play(on) { const d = cur.data; if (!d) return; playing = on; $("#play").textContent = on ? "❚❚ Pause" : "▶ Play";
+  const vs = vlist(); cancelAnimationFrame(raf);
+  if (!on) { for (const v of vs) v.pause(); return; }
+  let t0 = +$("#scrub").value; const dur = d.length/d.fps; if (t0 >= dur - 0.05) { t0 = 0; seek(0); }
+  for (const v of vs) v.play().catch(()=>{});
+  playT0 = performance.now(); playStart = t0;
+  const step = () => { if (!playing) return;
+    const master = vs[0]; let t = master && !master.error ? master.currentTime - +master.dataset.from : playStart + (performance.now()-playT0)/1000;
+    if (t >= dur) { setCursor(dur); play(false); return; }
+    for (const v of vs.slice(1)) { const want = +v.dataset.from + t; if (Math.abs(v.currentTime - want) > 0.15) v.currentTime = want; }
+    setCursor(t); raf = requestAnimationFrame(step); };
+  raf = requestAnimationFrame(step); }
+$("#play").onclick = () => play(!playing);
+$("#scrub").oninput = e => { if (playing) play(false); seek(+e.target.value); };
+
+const W = 600, H = 86, PAD = 4, NS = "http://www.w3.org/2000/svg";
+const sv = (t, a={}) => { const e = document.createElementNS(NS, t); for (const [k,v] of Object.entries(a)) e.setAttribute(k, v); return e; };
+function drawCharts(d) {
+  const st = d.series["observation.state"], ac = d.series["action"], names = (ac||st)?.names || [];
+  const n = d.length, dur = n/d.fps;
+  $("#charts").replaceChildren(...names.map((name, j) => {
+    const a = ac?.values[j] || [], s = st?.values[st.names.indexOf(name)] || [];
+    const all = a.concat(s); let lo = Math.min(...all), hi = Math.max(...all); if (hi - lo < 2) { lo -= 1; hi += 1; }
+    const y = v => PAD + (1 - (v - lo)/(hi - lo)) * (H - 2*PAD), x = i => i/(Math.max(1,n-1)) * W;
+    const pts = arr => arr.map((v,i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
+    const svg = sv("svg",{viewBox:`0 0 ${W} ${H}`, preserveAspectRatio:"none", role:"img", "aria-label":`${JOINT_LABEL(name)}: action and state over time`});
+    svg.append(sv("line",{x1:0,x2:W,y1:H-PAD,y2:H-PAD,stroke:"var(--line)","stroke-width":1,"vector-effect":"non-scaling-stroke"}));
+    if (lo < 0 && hi > 0) svg.append(sv("line",{x1:0,x2:W,y1:y(0),y2:y(0),stroke:"var(--grid)","stroke-width":1,"vector-effect":"non-scaling-stroke"}));
+    if (s.length) svg.append(sv("polyline",{points:pts(s),fill:"none",stroke:"var(--follower)","stroke-width":2,"vector-effect":"non-scaling-stroke","stroke-linejoin":"round"}));
+    if (a.length) svg.append(sv("polyline",{points:pts(a),fill:"none",stroke:"var(--leader)","stroke-width":2,"vector-effect":"non-scaling-stroke","stroke-linejoin":"round"}));
+    svg.append(sv("line",{class:"cur",x1:0,x2:0,y1:0,y2:H,stroke:"var(--ink)","stroke-width":1,"vector-effect":"non-scaling-stroke"}));
+    const hov = sv("line",{x1:0,x2:0,y1:0,y2:H,stroke:"var(--ink2)","stroke-width":1,"stroke-dasharray":"3 3","vector-effect":"non-scaling-stroke",visibility:"hidden"}); svg.append(hov);
+    const tip = el("div",{class:"tip",hidden:""});
+    const idxAt = ev => { const r = svg.getBoundingClientRect(); const f = Math.max(0, Math.min(1, (ev.clientX - r.left)/r.width)); return [Math.round(f*(n-1)), f, r]; };
+    svg.addEventListener("mousemove", ev => { const [i, f, r] = idxAt(ev); hov.setAttribute("x1", f*W); hov.setAttribute("x2", f*W); hov.setAttribute("visibility","visible");
+      tip.hidden = false; tip.textContent = `${(i/d.fps).toFixed(2)} s · action ${a[i]?.toFixed(1) ?? "–"}° · state ${s[i]?.toFixed(1) ?? "–"}°`;
+      const left = Math.min(r.width - tip.offsetWidth, Math.max(0, f*r.width + 10)); tip.style.left = left+"px"; tip.style.top = "18px"; });
+    svg.addEventListener("mouseleave", () => { hov.setAttribute("visibility","hidden"); tip.hidden = true; });
+    svg.addEventListener("click", ev => { const [i] = idxAt(ev); if (playing) play(false); seek(i/d.fps); });
+    return el("div",{class:"chart"}, el("div",{class:"ttl"}, el("b",{},JOINT_LABEL(name)), el("span",{},`${lo.toFixed(0)}° … ${hi.toFixed(0)}°`)), svg, tip); }));
+}
+function renderReplay(s) {
+  if ($("#datamain").hidden || !cur.data) return;
+  const a = s.arm, b = $("#replay"), m = $("#replaymsg");
+  b.disabled = !(a.state==="connected" && a.has_follower) || !["idle","error"].includes(s.recorder.state);
+  if (a.replay) { b.textContent = "Stop replay"; b.disabled = false; b.className = "stop"; b.style.flex = "none"; b.style.fontSize = "13px"; b.style.padding = "8px 14px"; m.textContent = a.message; m.className = "msg"; }
+  else { b.textContent = "Replay on follower"; b.className = ""; b.removeAttribute("style");
+    if (!m.dataset.err) m.textContent = a.state==="teleop" ? "Pause teleop to replay." : a.has_follower ? "Moves the follower to the episode's first pose, then plays it. Keep the workspace clear." : "Connect the follower (Operate tab) to replay.";
+    m.className = "msg" + (m.dataset.err ? " err" : ""); }
+}
+$("#replay").onclick = async () => { const m = $("#replaymsg"); delete m.dataset.err;
+  if (last?.arm.replay) { await api("/api/arm/pause", {}); return; }
+  if (!confirm(`Replay ${cur.repo} episode ${cur.ep} on the follower? It first moves slowly to the episode's start pose. Keep the workspace clear.`)) return;
+  try { await api(`/api/datasets/${cur.repo}/episode/${cur.ep}/replay`, {}); } catch(e) { m.dataset.err = "1"; m.textContent = e.message; m.className = "msg err"; } };
+
 poll(); setInterval(poll, 200);
+if (location.hash === "#data") showTab(true);
 </script>
 </body>
 </html>
