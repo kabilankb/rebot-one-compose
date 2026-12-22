@@ -40,7 +40,7 @@ table{width:100%;border-collapse:collapse;font-size:15px;margin:12px 0}th,td{tex
 ol.steps{list-style:none;padding:0;margin:0;counter-reset:s}ol.steps>li{position:relative;padding:0 0 26px 46px;counter-increment:s;max-width:none}ol.steps>li>*{min-width:0}ol.steps>li::before{content:counter(s);position:absolute;left:0;top:0;width:30px;height:30px;border-radius:50%;background:var(--on);color:var(--onink);display:grid;place-items:center;font-weight:700;font-size:14px}ol.steps h3{margin:0 0 4px;font-size:17px}ol.steps p{margin:0;color:var(--ink2)}
 .arch,.pipe{border:1px solid var(--line);border-radius:8px;padding:8px;overflow-x:auto;margin:16px 0}.arch svg,.pipe svg{display:block;width:100%;min-width:620px;height:auto}.arch text,.pipe text{font:13px system-ui,sans-serif;fill:var(--ink)}.arch .muted,.pipe .muted{fill:var(--ink2);font-size:12px}.arch text[font-weight],.pipe text[font-weight]{font-weight:700}
 .tag{display:inline-block;justify-self:start;font-size:12px;font-weight:700;padding:2px 9px;border-radius:5px;border:1px solid var(--line);white-space:nowrap;color:var(--ink2)}.tag.done{background:var(--on);border-color:transparent;color:var(--onink)}.tag.next{color:var(--blue);border-color:currentColor}
-.road .item{display:grid;grid-template-columns:96px minmax(0,1fr);gap:18px;padding:18px 0;border-top:1px solid var(--line);align-items:start}.road h3{margin:0 0 4px;font-size:17px}.road p{margin:0;color:var(--ink2);font-size:15px}.lanes{display:grid;grid-template-columns:1fr 1fr;gap:10px 28px;margin-top:8px}.lane b{font-size:14px}.profile{display:inline-block;margin-top:8px;font:12.5px var(--mono);color:var(--ink2)}
+.road .item{display:grid;grid-template-columns:104px minmax(0,1fr);gap:18px;padding:18px 0;border-top:1px solid var(--line);align-items:start}.road h3{margin:0 0 4px;font-size:17px}.road p{margin:0;color:var(--ink2);font-size:15px}.lanes{display:grid;grid-template-columns:1fr 1fr;gap:10px 28px;margin-top:8px}.lane b{font-size:14px}.profile{display:inline-block;margin-top:8px;font:12.5px var(--mono);color:var(--ink2)}
 .note{border:1px solid var(--warn);border-radius:8px;padding:12px 16px;margin:20px 0;font-size:15px}
 footer{padding:28px 0 40px;border-top:1px solid var(--line);color:var(--ink2);font-size:14px}
 @media (max-width:1240px){.lay{grid-template-columns:248px minmax(0,1fr)}#toc{display:none}main{padding:32px 36px}}
@@ -50,7 +50,7 @@ footer{padding:28px 0 40px;border-top:1px solid var(--line);color:var(--ink2);fo
 <body>
 <header id="top"><button id="menu" aria-expanded="false">Menu</button><b>reBot One Compose</b><button id="theme">Dark mode</button><a href="https://github.com/kabilankb/rebot-one-compose">GitHub</a></header>
 <div class="lay">
-<nav id="nav" aria-label="Documentation"><input id="q" type="search" placeholder="Search the docs" aria-label="Search the docs"><b>Get started</b><a href="#overview">Overview</a><a href="#gb10">GB10 and Docker Compose</a><a href="#features">What you get</a><a href="#setup">Setup</a><b>Policies</b><a href="#gr00t">Train and run a policy</a><a href="#the-loop" class="in">The loop</a><a href="#from-demonstrations-to-a-running-policy" class="in">Demonstrations to policy</a><a href="#second-route-train-with-lerobot-serve-from-the-workstation" class="in">Train with LeRobot</a><a href="#status" class="in">Status</a><b>Reference</b><a href="#how">How it works</a><a href="#troubleshooting">Troubleshooting</a><a href="#roadmap">Roadmap</a><p id="none" hidden>No section matches.</p></nav>
+<nav id="nav" aria-label="Documentation"><input id="q" type="search" placeholder="Search the docs" aria-label="Search the docs"><b>Get started</b><a href="#overview">Overview</a><a href="#gb10">GB10 and Docker Compose</a><a href="#features">What you get</a><a href="#setup">Setup</a><a href="#bimanual">Two arms</a><b>Policies</b><a href="#gr00t">Train and run a policy</a><a href="#the-loop" class="in">The loop</a><a href="#from-demonstrations-to-a-running-policy" class="in">Demonstrations to policy</a><a href="#second-route-train-with-lerobot-serve-from-the-workstation" class="in">Train with LeRobot</a><a href="#status" class="in">Status</a><b>Reference</b><a href="#how">How it works</a><a href="#troubleshooting">Troubleshooting</a><a href="#roadmap">Roadmap</a><p id="none" hidden>No section matches.</p></nav>
 <main>
 <section id="overview">
 <h1>reBot One Compose</h1>
@@ -75,6 +75,7 @@ sudo ./scripts/setup_can.sh
 <h3 id="where-to-go-next">Where to go next</h3>
 <ul><li><a href="#gb10">GB10 and Docker Compose</a>: what runs on the workstation, and why.</li>
 <li><a href="#setup">Setup</a>: from an empty machine to a moving arm.</li>
+<li><a href="#bimanual">Two arms</a>: drive a left and a right B601 together.</li>
 <li><a href="#gr00t">Train and run a policy</a>: record, fine-tune GR00T N1.7 and run it on the arm.</li></ul>
 </section>
 
@@ -162,6 +163,45 @@ docker compose run --rm teleop lerobot-calibrate \
       <p><b>Connect</b>: torque turns on and the gripper briefly closes to check its zero. Match the leader to the follower roughly, then <b>Start teleop</b>. <b>PAUSE</b> (Space/Esc) holds the arm. <b>Disconnect</b> moves the follower to its zero pose, then turns torque off.</p></li>
   </ol>
   <div class="note"><b>Safety:</b> Connect, Start teleop and Disconnect all move the follower, so keep the workspace clear. With no token set, anyone who can reach port 8800 can drive the arm. Set <code>DASHBOARD_TOKEN</code> in <code>.env</code> on shared networks.</div>
+</section>
+
+<section id="bimanual">
+  <h2>Two arms</h2>
+  <p class="lead">Two leaders drive two followers from one page on the GB10. Each side can be a B601-RS or a B601-DM. The rig described here has an RS on the left and a DM on the right.</p>
+  <div class="note"><b>Not in this repository yet.</b> The two-arm console runs on our own rig and has not been published here. The wiring and calibration steps below work with this repository today.</div>
+  <div class="shot"><img width="1500" height="900" src="media/ui-bimanual.png" alt="Two-arm console: camera area on top, both arms in a 3D viewer, a joint table with the gap between each leader and follower, and the controls on the right" loading="lazy"></div>
+  <p class="caption">The two-arm console, here with simulated arms. The Gap column shows how far each follower is from its leader.</p>
+  <h3 id="wire-both-sides">Wire both sides</h3>
+  <table>
+    <tr><th style="width:26%">Part</th><th>Left arm (B601-RS)</th><th>Right arm (B601-DM)</th></tr>
+    <tr><td>Follower</td><td>CAN adapter, <code>can0</code> at 1 Mbit/s</td><td>Damiao USB-CAN adapter, <code>/dev/ttyACM0</code></td></tr>
+    <tr><td>Leader (reBot Arm 102)</td><td>USB, <code>/dev/ttyUSB1</code></td><td>USB, <code>/dev/ttyUSB2</code></td></tr>
+    <tr><td>Calibration ids</td><td><code>leader_left</code>, <code>follower_left</code></td><td><code>leader_right</code>, <code>follower_right</code></td></tr>
+  </table>
+  <p>The leaders' USB chips have no serial number, so Linux may swap <code>ttyUSB1</code> and <code>ttyUSB2</code> after a reboot. Keep each leader in the same USB socket and use its name from <code>ls /dev/serial/by-path/</code>. Two RS arms need two CAN adapters, because both use motor ids 1 to 7.</p>
+  <h3 id="calibrate-both-sides">Calibrate both sides</h3>
+  <p>Do this once per arm. Rest the arm at home, <b>close the gripper fully to its stop</b>, then run its command.</p>
+<pre><code># left: leader, then RS follower
+docker compose run --rm teleop lerobot-calibrate \
+  --teleop.type=rebot_arm_102_leader --teleop.port=/dev/ttyUSB1 --teleop.id=leader_left
+docker compose run --rm teleop lerobot-calibrate \
+  --robot.type=seeed_b601_rs_follower --robot.port=can0 \
+  --robot.can_adapter=socketcan --robot.id=follower_left
+
+# right: leader, then DM follower
+docker compose run --rm teleop lerobot-calibrate \
+  --teleop.type=rebot_arm_102_leader --teleop.port=/dev/ttyUSB2 --teleop.id=leader_right
+docker compose run --rm teleop lerobot-calibrate \
+  --robot.type=seeed_b601_dm_follower --robot.port=/dev/ttyACM0 \
+  --robot.can_adapter=damiao --robot.id=follower_right</code></pre>
+  <h3 id="drive-both-arms">Drive both arms</h3>
+  <ol class="steps">
+    <li><h3>Connect</h3><p>Rest all four arms at home and clear the area. The followers' motors switch on.</p></li>
+    <li><h3>Check the sides</h3><p>Move one leader a little. The matching side should change on the page. If the other side changes, swap the two leader ports.</p></li>
+    <li><h3>Start teleop</h3><p>Each follower approaches its leader slowly, then tracks it at about 50 Hz.</p></li>
+    <li><h3>Pause or disconnect</h3><p>Pause (Space or Esc) holds both arms. A fault on one arm pauses both. Disconnect drives both followers back to zero, then switches their motors off.</p></li>
+  </ol>
+  <div class="note"><b>RS and DM arms need different limits.</b> DM motors move faster only as the gap to the target grows, so a small step limit per tick makes a DM arm trail its leader. The two-arm console gives DM arms a wide step limit and caps the command speed instead (150° per second for the arm joints).</div>
 </section>
 
 <section id="gr00t">
@@ -365,7 +405,7 @@ python gr00t/lerobot_server.py --selftest rebot70/003000 --episode 65</code></pr
 
 <section id="roadmap">
   <h2>Roadmap: real and sim</h2>
-  <p class="lead">The plan is for the same compose file to run the whole loop on the reBot: collect data, train, run inference and compare policies. Every stage has a real-arm track and a simulation track that share one data format. Only teleop and cameras exist today; everything else is planned.</p>
+  <p class="lead">The plan is for the same compose file to run the whole loop on the reBot: collect data, train, run inference and compare policies. Every stage has a real-arm track and a simulation track that share one data format. On the real arm, teleop, recording and GR00T N1.7 fine-tuning work today, and a first policy run has been done. The simulation track, world models and the arena are still planned.</p>
 
   <div class="pipe">
     <svg viewBox="0 0 980 282" role="img" aria-label="Pipeline: the real arm and the Isaac Sim twin both feed LeRobot datasets, which train VLA policies and world models; trained policies run on the real arm and in sim, and the arena compares them">
@@ -389,7 +429,7 @@ python gr00t/lerobot_server.py --selftest rebot70/003000 --episode 65</code></pr
         <path d="M800,122 L840,122"/>
         <path d="M904,154 C904,266 100,266 100,216" stroke-dasharray="4 4"/>
       </g>
-      <text x="28" y="56" font-weight="700">Real B601-RS</text><text x="28" y="76" class="muted">teleop + cameras (today)</text>
+      <text x="28" y="56" font-weight="700">Real B601-RS</text><text x="28" y="76" class="muted">teleop + recording</text>
       <text x="28" y="176" font-weight="700">Isaac Sim twin</text><text x="28" y="196" class="muted">randomized scenes</text>
       <text x="250" y="116" font-weight="700">Data collection</text><text x="250" y="136" class="muted">LeRobot datasets</text>
       <text x="462" y="56" font-weight="700">VLA training</text><text x="462" y="76" class="muted">SmolVLA · π0.5 · GR00T</text>
@@ -403,14 +443,14 @@ python gr00t/lerobot_server.py --selftest rebot70/003000 --episode 65</code></pr
   <div class="road">
     <div class="item"><span class="tag done">Available</span><div><h3>Teleop and cameras</h3><p>One-command setup, browser control at about 50 Hz, live MJPEG cameras, B601-RS and B601-DM.</p><span class="profile">docker compose up -d</span></div></div>
 
-    <div class="item"><span class="tag next">Next</span><div><h3>Data collection</h3>
+    <div class="item"><span class="tag next">On real arm</span><div><h3>Data collection</h3>
       <div class="lanes">
         <div class="lane"><b>Real</b><p>Record LeRobot datasets from the teleop page: task prompt, start, stop and discard episodes, top and wrist cameras, joint state and action. Episode browser and push to the Hugging Face Hub.</p></div>
         <div class="lane"><b>Sim</b><p>An Isaac Sim / Isaac Lab twin of the B601-RS in a <code>sim</code> profile. Drive it with the same leader arm, or generate scripted demos with domain randomization (object pose, lighting, distractors, camera jitter). It writes the same dataset format, so real and sim episodes can be mixed.</p></div>
       </div>
       <span class="profile">profiles: record · sim</span></div></div>
 
-    <div class="item"><span class="tag plan">Planned</span><div><h3>VLA training</h3>
+    <div class="item"><span class="tag next">On real arm</span><div><h3>VLA training</h3>
       <div class="lanes">
         <div class="lane"><b>Real</b><p>Fine-tune SmolVLA, π0.5 and GR00T N1 on the recorded real episodes, on the GB10. Live loss curves and checkpoints in the UI.</p></div>
         <div class="lane"><b>Sim</b><p>Pre-train or co-train on large randomized sim datasets, then fine-tune on a small real set, and measure how much real data the sim data replaces.</p></div>
@@ -424,7 +464,7 @@ python gr00t/lerobot_server.py --selftest rebot70/003000 --episode 65</code></pr
       </div>
       <span class="profile">profile: train</span></div></div>
 
-    <div class="item"><span class="tag plan">Planned</span><div><h3>Inference</h3>
+    <div class="item"><span class="tag next">First run</span><div><h3>Inference</h3>
       <div class="lanes">
         <div class="lane"><b>Real</b><p>A policy server for any checkpoint, driving the real arm through the same safety path as teleop: per-tick step limit, PAUSE on Space, safe zero on disconnect. Chunked, asynchronous inference.</p></div>
         <div class="lane"><b>Sim</b><p>The same server drives the Isaac Sim twin, so a checkpoint is tried in sim before it touches the real arm.</p></div>

@@ -328,7 +328,8 @@ Logs: `docker compose logs -f teleop`.
 
 The plan is for the same compose file to run the whole loop on the reBot: collect data, train, run
 inference and compare policies. Every stage has a real-arm track and a simulation track (an Isaac Sim /
-Isaac Lab twin of the B601-RS) that share the LeRobot dataset format. Only teleop and cameras exist today.
+Isaac Lab twin of the B601-RS) that share the LeRobot dataset format. On the real arm, teleop, recording and GR00T N1.7
+fine-tuning work today, and a first policy run has been done. The rest is planned.
 
 ```
  Real B601-RS ─┐                     ┌─ VLA training ─┐
@@ -340,10 +341,10 @@ Isaac Lab twin of the B601-RS) that share the LeRobot dataset format. Only teleo
 | Stage | Real arm | Simulation | Compose profile | Status |
 |---|---|---|---|---|
 | **Teleop and cameras** | Browser control at about 50 Hz, live MJPEG | – | default | ✅ available |
-| **Data collection** | Record LeRobot datasets from the teleop page (task prompt, start, stop, discard, top and wrist cameras, push to the Hub) | B601-RS twin in Isaac Sim / Isaac Lab, driven by the same leader or by scripted demos with domain randomization; same dataset format | `record`, `sim` | next |
-| **VLA training** | Fine-tune SmolVLA, π0.5 and GR00T N1 on real episodes, with loss curves and checkpoints in the UI | Pre-train or co-train on randomized sim data, then fine-tune on a small real set | `train` | planned |
+| **Data collection** | Record LeRobot datasets from the teleop page (task prompt, start, stop, discard, top and wrist cameras, push to the Hub) | B601-RS twin in Isaac Sim / Isaac Lab, driven by the same leader or by scripted demos with domain randomization; same dataset format | `record`, `sim` | real arm works |
+| **VLA training** | Fine-tune SmolVLA, π0.5 and GR00T N1 on real episodes, with loss curves and checkpoints in the UI | Pre-train or co-train on randomized sim data, then fine-tune on a small real set | `train` | real arm works (GR00T N1.7) |
 | **World-model training** | Action-conditioned video world models on the real episodes | Extra rollouts and ground truth from the twin, used to check predictions | `train` | planned |
-| **Inference** | Policy server driving the real arm through the teleop safety path (step limit, PAUSE, safe zero) | The same server drives the twin, so checkpoints are tried in sim first | `serve` | planned |
+| **Inference** | Policy server driving the real arm through the teleop safety path (step limit, PAUSE, safe zero) | The same server drives the twin, so checkpoints are tried in sim first | `serve` | first real-arm run done |
 | **Inference arena** | Head-to-head trials with fixed start poses and operator-marked success, with video | Hundreds of randomized episodes per policy with automatic success checks; sim-vs-real comparison; leaderboard | `arena` | planned |
 
 Starting point for sim: an Isaac Lab twin of the B601 already exists outside this repo. It has a
