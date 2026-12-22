@@ -41,6 +41,7 @@ ol.steps{list-style:none;padding:0;margin:0;counter-reset:s}ol.steps>li{position
 .arch,.pipe{border:1px solid var(--line);border-radius:8px;padding:8px;overflow-x:auto;margin:16px 0}.arch svg,.pipe svg{display:block;width:100%;min-width:620px;height:auto}.arch text,.pipe text{font:13px system-ui,sans-serif;fill:var(--ink)}.arch .muted,.pipe .muted{fill:var(--ink2);font-size:12px}.arch text[font-weight],.pipe text[font-weight]{font-weight:700}
 .tag{display:inline-block;justify-self:start;font-size:12px;font-weight:700;padding:2px 9px;border-radius:5px;border:1px solid var(--line);white-space:nowrap;color:var(--ink2)}.tag.done{background:var(--on);border-color:transparent;color:var(--onink)}.tag.next{color:var(--blue);border-color:currentColor}
 .road .item{display:grid;grid-template-columns:104px minmax(0,1fr);gap:18px;padding:18px 0;border-top:1px solid var(--line);align-items:start}.road h3{margin:0 0 4px;font-size:17px}.road p{margin:0;color:var(--ink2);font-size:15px}.lanes{display:grid;grid-template-columns:1fr 1fr;gap:10px 28px;margin-top:8px}.lane b{font-size:14px}.profile{display:inline-block;margin-top:8px;font:12.5px var(--mono);color:var(--ink2)}
+.clips{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:0 20px}.clips video{width:100%;height:auto}
 .note{border:1px solid var(--warn);border-radius:8px;padding:12px 16px;margin:20px 0;font-size:15px}
 footer{padding:28px 0 40px;border-top:1px solid var(--line);color:var(--ink2);font-size:14px}
 @media (max-width:1240px){.lay{grid-template-columns:248px minmax(0,1fr)}#toc{display:none}main{padding:32px 36px}}
@@ -50,7 +51,7 @@ footer{padding:28px 0 40px;border-top:1px solid var(--line);color:var(--ink2);fo
 <body>
 <header id="top"><button id="menu" aria-expanded="false">Menu</button><b>reBot One Compose</b><button id="theme">Dark mode</button><a href="https://github.com/kabilankb/rebot-one-compose">GitHub</a></header>
 <div class="lay">
-<nav id="nav" aria-label="Documentation"><input id="q" type="search" placeholder="Search the docs" aria-label="Search the docs"><b>Get started</b><a href="#overview">Overview</a><a href="#gb10">GB10 and Docker Compose</a><a href="#features">What you get</a><a href="#setup">Setup</a><a href="#bimanual">Two arms</a><b>Policies</b><a href="#gr00t">Train and run a policy</a><a href="#the-loop" class="in">The loop</a><a href="#from-demonstrations-to-a-running-policy" class="in">Demonstrations to policy</a><a href="#second-route-train-with-lerobot-serve-from-the-workstation" class="in">Train with LeRobot</a><a href="#status" class="in">Status</a><b>Reference</b><a href="#how">How it works</a><a href="#troubleshooting">Troubleshooting</a><a href="#roadmap">Roadmap</a><p id="none" hidden>No section matches.</p></nav>
+<nav id="nav" aria-label="Documentation"><input id="q" type="search" placeholder="Search the docs" aria-label="Search the docs"><b>Get started</b><a href="#overview">Overview</a><a href="#gb10">GB10 and Docker Compose</a><a href="#features">What you get</a><a href="#setup">Setup</a><a href="#bimanual">Two arms</a><a href="#simulation">Two arms in simulation</a><b>Policies</b><a href="#gr00t">Train and run a policy</a><a href="#the-loop" class="in">The loop</a><a href="#from-demonstrations-to-a-running-policy" class="in">Demonstrations to policy</a><a href="#second-route-train-with-lerobot-serve-from-the-workstation" class="in">Train with LeRobot</a><a href="#status" class="in">Status</a><b>Reference</b><a href="#how">How it works</a><a href="#troubleshooting">Troubleshooting</a><a href="#roadmap">Roadmap</a><p id="none" hidden>No section matches.</p></nav>
 <main>
 <section id="overview">
 <h1>reBot One Compose</h1>
@@ -76,6 +77,7 @@ sudo ./scripts/setup_can.sh
 <ul><li><a href="#gb10">GB10 and Docker Compose</a>: what runs on the workstation, and why.</li>
 <li><a href="#setup">Setup</a>: from an empty machine to a moving arm.</li>
 <li><a href="#bimanual">Two arms</a>: drive a left and a right B601 together.</li>
+<li><a href="#simulation">Two arms in simulation</a>: the reBot Duo course in Isaac Lab, no real arms needed.</li>
 <li><a href="#gr00t">Train and run a policy</a>: record, fine-tune GR00T N1.7 and run it on the arm.</li></ul>
 </section>
 
@@ -203,6 +205,33 @@ docker compose run --rm teleop lerobot-calibrate \
     <li><h3>Pause or disconnect</h3><p>Pause (Space or Esc) holds both arms. A fault on one arm pauses both. Disconnect drives both followers back to zero, then switches their motors off.</p></li>
   </ol>
   <div class="note"><b>RS and DM arms need different limits.</b> DM motors move faster only as the gap to the target grows, so a small step limit per tick makes a DM arm trail its leader. The two-arm console gives DM arms a wide step limit and caps the command speed instead (150° per second for the arm joints).</div>
+</section>
+
+<section id="simulation">
+  <h2>Two arms in simulation</h2>
+  <p class="lead">No arms yet? The <a href="https://kabilankb.github.io/rebot-duo-course/">reBot Duo course</a> goes from recording to a running policy in Isaac Lab. Two simulated B601 arms put two pens and an eraser into a pencil cup.</p>
+  <div class="clips">
+    <div><div class="video"><video width="420" height="360" controls muted playsinline loop preload="metadata" poster="media/sim-replay.jpg" aria-label="Top camera in simulation: the left arm puts the red pen in the cup, then the right arm adds the blue pen and the eraser">
+      <source src="media/sim-replay.mp4" type="video/mp4"></video></div>
+      <p class="caption">A recorded episode replayed through the inference server, at about 2.5× speed. These motions come from the scripted expert, not from a trained policy.</p></div>
+    <div><div class="video"><video width="420" height="360" controls muted playsinline loop preload="metadata" poster="media/sim-policy.jpg" aria-label="Top camera in simulation: the left arm reaches across the table toward the red pen while the right arm waits">
+      <source src="media/sim-policy.mp4" type="video/mp4"></video></div>
+      <p class="caption">An early SmolVLA checkpoint (step 5,000) reaching for the red pen on a layout it never saw, at about 2× speed.</p></div>
+  </div>
+  <h3 id="course-modules">Course modules</h3>
+  <table>
+    <tr><th style="width:34%">Module</th><th>What you do</th></tr>
+    <tr><td><a href="https://kabilankb.github.io/rebot-duo-course/#setup">0. Workstation setup</a></td><td>Install Isaac Sim, LeRobot and the policy server</td></tr>
+    <tr><td><a href="https://kabilankb.github.io/rebot-duo-course/#env">1. The bimanual scene</a></td><td>Load two arms with a top camera and two wrist cameras</td></tr>
+    <tr><td><a href="https://kabilankb.github.io/rebot-duo-course/#data">2. Data collection</a></td><td>A scripted expert records successful episodes in LeRobot v3 format</td></tr>
+    <tr><td><a href="https://kabilankb.github.io/rebot-duo-course/#train">3. Training</a></td><td>Fine-tune SmolVLA on the recordings</td></tr>
+    <tr><td><a href="https://kabilankb.github.io/rebot-duo-course/#infer">4. Inference and evaluation</a></td><td>Run the policy in the simulator on new layouts</td></tr>
+    <tr><td><a href="https://kabilankb.github.io/rebot-duo-course/#hil">5. Hardware in the loop</a></td><td>Run the policy on a Jetson AGX Thor while the simulator stays on the workstation</td></tr>
+  </table>
+  <p>To skip steps, download the <a href="https://huggingface.co/datasets/kabilanKB/rebot_bimanual_stationery">dataset of 52 episodes</a> or the <a href="https://huggingface.co/kabilanKB/smolvla_rebot_bimanual_stationery">trained SmolVLA model</a>.</p>
+  <h3 id="simulation-results">Results so far</h3>
+  <p>The final policy finished the whole task on 1 of 20 new layouts. It picked up at least one object on 18 of them, but often doesn't let go over the cup. Use the course to learn the steps, not as a ready policy for real arms.</p>
+  <div class="note"><b>Separate from this compose file.</b> The course has its own <a href="https://github.com/kabilankb/rebot-duo-course">repository</a> and setup. It was built and tested on an x86 workstation with an NVIDIA RTX GPU, not on a GB10. Module 0 lists the changes a GB10 needs.</div>
 </section>
 
 <section id="gr00t">
@@ -406,7 +435,7 @@ python gr00t/lerobot_server.py --selftest rebot70/003000 --episode 65</code></pr
 
 <section id="roadmap">
   <h2>Roadmap: real and sim</h2>
-  <p class="lead">The plan is for the same compose file to run the whole loop on the reBot: collect data, train, run inference and compare policies. Every stage has a real-arm track and a simulation track that share one data format. On the real arm, teleop, recording and GR00T N1.7 fine-tuning work today, and a first policy run has been done. The simulation track, world models and the arena are still planned.</p>
+  <p class="lead">The plan is for the same compose file to run the whole loop on the reBot: collect data, train, run inference and compare policies. Every stage has a real-arm track and a simulation track that share one data format. On the real arm, teleop, recording and GR00T N1.7 fine-tuning work today, and a first policy run has been done. The simulation track runs today as a separate <a href="#simulation">two-arm course</a> and is not part of this compose file yet. World models and the arena are still planned.</p>
 
   <div class="pipe">
     <svg viewBox="0 0 980 282" role="img" aria-label="Pipeline: the real arm and the Isaac Sim twin both feed LeRobot datasets, which train VLA policies and world models; trained policies run on the real arm and in sim, and the arena compares them">
@@ -479,7 +508,7 @@ python gr00t/lerobot_server.py --selftest rebot70/003000 --episode 65</code></pr
       </div>
       <span class="profile">profile: arena</span></div></div>
   </div>
-  <div class="note"><b>Starting point for sim:</b> an Isaac Lab twin of the B601 already exists outside this repo: a green-cube pick with scripted demos and domain randomization, leader-driven demos and policy evaluation over a socket, plus <a href="https://github.com/kabilankb/rebot-isaacsim-bridge">rebot-isaacsim-bridge</a> for mirroring a live teleop session into Isaac Sim. The plan is to bring that into a compose profile using the B601-RS model.</div>
+  <div class="note"><b>Starting point for sim:</b> an Isaac Lab twin of the B601 already exists outside this repo: a green-cube pick with scripted demos and domain randomization, leader-driven demos and policy evaluation over a socket, plus <a href="https://github.com/kabilankb/rebot-isaacsim-bridge">rebot-isaacsim-bridge</a> for mirroring a live teleop session into Isaac Sim. The <a href="#simulation">two-arm course</a> adds a bimanual scene, a dataset and a trained policy. The plan is to bring these into a compose profile using the B601-RS model.</div>
 </section>
 <footer>
   Built on <a href="https://github.com/huggingface/lerobot">LeRobot</a>, the <a href="https://github.com/Seeed-Projects/lerobot">Seeed LeRobot fork</a>,
