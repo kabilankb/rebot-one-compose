@@ -169,8 +169,9 @@ docker compose run --rm teleop lerobot-calibrate \
   <h2>Two arms</h2>
   <p class="lead">Two leaders drive two followers from one page on the GB10. Each side can be a B601-RS or a B601-DM. The rig described here has an RS on the left and a DM on the right.</p>
   <div class="note"><b>Not in this repository yet.</b> The two-arm console runs on our own rig and has not been published here. The wiring and calibration steps below work with this repository today.</div>
-  <div class="shot"><img width="1500" height="900" src="media/ui-bimanual.png" alt="Two-arm console: camera area on top, both arms in a 3D viewer, a joint table with the gap between each leader and follower, and the controls on the right" loading="lazy"></div>
-  <p class="caption">The two-arm console, here with simulated arms. The Gap column shows how far each follower is from its leader.</p>
+  <div class="video"><video width="1440" height="834" controls muted playsinline loop preload="metadata" poster="media/bimanual-poster.jpg" aria-label="Two-arm console during live teleop: both arms move in the 3D viewer while the joint table shows leader, follower and gap for each side">
+    <source src="media/bimanual.mp4" type="video/mp4"></video></div>
+  <p class="caption">Real recording of both arms in teleop at about 50 Hz, with no camera connected. The Gap column shows how far each follower is from its leader and turns red above 10°, which here happens when the right (DM) arm moves fast.</p>
   <h3 id="wire-both-sides">Wire both sides</h3>
   <table>
     <tr><th style="width:26%">Part</th><th>Left arm (B601-RS)</th><th>Right arm (B601-DM)</th></tr>
