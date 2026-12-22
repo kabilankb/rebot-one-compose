@@ -4,142 +4,121 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>reBot One Compose: set up the reBot B601 arm with a single docker compose</title>
-<meta name="description" content="Leader-to-follower teleoperation and live cameras for the Seeed reBot B601 arm, from one docker compose up. Built on LeRobot.">
+<meta name="description" content="A physical AI workstation for the Seeed reBot B601 arm: teleoperation, live cameras and GR00T fine-tuning on a Dell Pro Max with GB10, set up with Docker Compose. Built on LeRobot.">
 <meta property="og:title" content="reBot One Compose">
 <meta property="og:description" content="Set up the Seeed reBot B601 arm with a single docker compose: browser teleop and live cameras.">
 <meta property="og:image" content="media/poster.jpg">
+<script>{let t;try{t=localStorage.getItem("theme")}catch{}document.documentElement.dataset.theme=t||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light")}</script>
 <style>
-:root{
-  --page:#f7f7f5; --surface:#ffffff; --ink:#17181a; --ink2:#5d6168; --line:#e3e4e6; --code:#f0f1f2;
-  --accent:#9bc31a; --accent-ink:#4d6600; --blue:#257de0; --warn:#b26a00;
-  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-}
-@media (prefers-color-scheme:dark){:root{
-  --page:#0e0f10; --surface:#17181a; --ink:#ececec; --ink2:#a0a4aa; --line:#2a2c2f; --code:#1f2124;
-  --accent:#b5dd2b; --accent-ink:#c9ec55; --blue:#4a9af0; --warn:#f0a440;
-}}
-*{box-sizing:border-box}
-html{scroll-behavior:smooth}
-body{margin:0;background:var(--page);color:var(--ink);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-a{color:var(--blue)}
-.wrap{max-width:1080px;margin:0 auto;padding:0 24px}
-nav{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--page) 88%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
-nav .wrap{display:flex;align-items:center;gap:22px;height:56px}
-nav b{font-weight:700;letter-spacing:-.01em}
-nav a{color:var(--ink2);text-decoration:none;font-size:14px}
-nav a:hover{color:var(--ink)}
-nav .gh{margin-left:auto;color:var(--ink);border:1px solid var(--line);padding:6px 12px;border-radius:8px;background:var(--surface)}
-header{padding:64px 0 28px}
-.eyebrow{display:inline-block;font-size:13px;font-weight:600;color:var(--accent-ink);background:color-mix(in srgb,var(--accent) 18%,transparent);padding:4px 10px;border-radius:999px}
-h1{font-size:clamp(34px,5vw,54px);line-height:1.08;letter-spacing:-.025em;margin:18px 0 14px}
-h1 span{color:var(--accent-ink)}
-.lede{font-size:19px;color:var(--ink2);max-width:760px;margin:0}
-.cta{display:flex;gap:12px;flex-wrap:wrap;margin-top:26px}
-.btn{display:inline-flex;align-items:center;gap:8px;padding:11px 18px;border-radius:10px;font-weight:600;text-decoration:none;font-size:15px}
-.btn.primary{background:var(--ink);color:var(--page)}
-.btn.ghost{border:1px solid var(--line);color:var(--ink);background:var(--surface)}
-.video{margin:34px 0 10px;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#000;box-shadow:0 10px 40px rgba(0,0,0,.12)}
-.video video{display:block;width:100%;height:auto}
-.caption{color:var(--ink2);font-size:14px;margin:0 0 10px}
-section{padding:54px 0;border-top:1px solid var(--line)}
-h2{font-size:30px;letter-spacing:-.02em;margin:0 0 8px}
-.sub{color:var(--ink2);margin:0 0 28px;max-width:720px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px 18px 16px}
-.card h3{margin:0 0 6px;font-size:17px}
-.card p{margin:0;color:var(--ink2);font-size:15px}
-.oneliner{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px 20px;font:15px/1.7 var(--mono);overflow-x:auto;margin:26px 0 0}
-.oneliner .c{color:var(--ink2)}
-pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto;font:13.5px/1.6 var(--mono);margin:10px 0 0}
-code{font-family:var(--mono);font-size:.92em;background:var(--code);padding:1px 5px;border-radius:4px}
-pre code{background:none;padding:0}
-ol.steps{list-style:none;padding:0;margin:0;counter-reset:s}
-ol.steps>li{position:relative;padding:0 0 30px 56px;counter-increment:s}
-ol.steps>li::before{content:counter(s);position:absolute;left:0;top:0;width:36px;height:36px;border-radius:50%;background:var(--ink);color:var(--page);display:flex;align-items:center;justify-content:center;font-weight:700}
-ol.steps>li::after{content:"";position:absolute;left:17px;top:42px;bottom:6px;width:2px;background:var(--line)}
-ol.steps>li:last-child::after{display:none}
-ol.steps h3{margin:4px 0 4px;font-size:18px}
-ol.steps p{margin:0;color:var(--ink2)}
-table{width:100%;border-collapse:collapse;font-size:15px;background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
-th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}
-th{font-size:13px;color:var(--ink2);font-weight:600;background:var(--code)}
-tr:last-child td{border-bottom:0}
-.arch{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px}
-.arch svg{display:block;width:100%;height:auto}
-.arch text{font:13px system-ui,sans-serif;fill:var(--ink)}
-.arch .muted{fill:var(--ink2);font-size:12px}
-.hw{display:grid;grid-template-columns:300px 1fr;gap:26px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin-top:22px}
-.hw figure{margin:0;text-align:center}
-.hw figure>a{display:block;background:#eef0f2;border-radius:10px;padding:16px 12px}
-.hw img{width:300px;max-width:100%;height:auto;display:block;margin:0 auto}
-.hw figcaption{font-size:12px;color:var(--ink2);margin-top:8px}
-.hw h3{margin:0 0 6px;font-size:18px}
-.hw p{margin:0 0 8px;color:var(--ink2);font-size:15px}
-.hw .specs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
-.hw .specs span{font-size:12.5px;border:1px solid var(--line);border-radius:999px;padding:2px 10px;color:var(--ink2);background:var(--page)}
-@media (max-width:700px){.hw{grid-template-columns:1fr}}
-.road{display:grid;gap:12px}
-.road .item{display:grid;grid-template-columns:120px 1fr;gap:18px;align-items:start;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
-.tag{display:inline-block;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;border:1px solid var(--line);white-space:nowrap}
-.tag.done{background:color-mix(in srgb,var(--accent) 22%,transparent);border-color:transparent;color:var(--accent-ink)}
-.tag.next{color:var(--blue);border-color:color-mix(in srgb,var(--blue) 40%,transparent)}
-.tag.plan{color:var(--ink2)}
-.lanes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
-.lane{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--page)}
-.lane b{display:block;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--ink2);margin-bottom:3px}
-.lane p{font-size:14.5px}
-.road .profile{display:inline-block;margin-top:8px;font:12.5px var(--mono);color:var(--ink2)}
-.pipe{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px;margin-bottom:18px}
-.pipe svg{display:block;width:100%;height:auto}
-.pipe text{font:13px system-ui,sans-serif;fill:var(--ink)}
-.pipe .muted{fill:var(--ink2);font-size:11.5px}
-.pipe text[font-weight],.arch text[font-weight]{font-weight:700}
-@media (max-width:640px){.lanes{grid-template-columns:1fr}}
-.road h3{margin:0 0 4px;font-size:17px}
-.road p{margin:0;color:var(--ink2);font-size:15px}
-.note{border-left:3px solid var(--warn);background:var(--surface);padding:12px 16px;border-radius:0 10px 10px 0;color:var(--ink2);font-size:15px;margin-top:18px}
-.note b{color:var(--ink)}
-.shot{border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-top:22px}
-.shot img{display:block;width:100%;height:auto}
-footer{padding:40px 0 60px;border-top:1px solid var(--line);color:var(--ink2);font-size:14px}
-@media (max-width:640px){.road .item{grid-template-columns:1fr;gap:8px} nav .links{display:none}}
+:root{--page:#fff;--side:#f6f7f5;--surface:#fff;--ink:#171a18;--ink2:#5a615c;--line:#dde1dc;--code:#f2f4f1;--on:#d7e6b0;--onink:#2f4100;--accent:#9bc31a;--accent-ink:#4d6600;--blue:#1a62ba;--warn:#9a6200;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color-scheme:light}
+[data-theme=dark]{--page:#121413;--side:#181b19;--surface:#181b19;--ink:#e9ece9;--ink2:#a0a8a2;--line:#2e3430;--code:#1e2220;--on:#3c4b17;--onink:#d9f08e;--accent:#b5dd2b;--accent-ink:#c9ec55;--blue:#74b1f7;--warn:#e5a83a;color-scheme:dark}
+*{box-sizing:border-box}[hidden]{display:none!important}html{scroll-behavior:smooth;scroll-padding-top:76px}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--page);color:var(--ink);font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--blue)}:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+#top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;height:56px;padding:0 20px;background:var(--page);border-bottom:1px solid var(--line)}
+#top b{margin-right:auto}#top a,button{font:600 13px system-ui,sans-serif;color:var(--ink);text-decoration:none;border:1px solid var(--line);background:var(--page);border-radius:6px;padding:7px 12px;cursor:pointer;white-space:nowrap}
+#menu{display:none}
+.lay{display:grid;grid-template-columns:264px minmax(0,1fr) 216px;max-width:1440px;margin:0 auto}
+#nav{position:sticky;top:56px;height:calc(100vh - 56px);overflow:auto;padding:20px 14px;background:var(--side);border-right:1px solid var(--line)}
+#nav input{width:100%;font:14px system-ui,sans-serif;padding:9px 10px;border:1px solid var(--line);border-radius:6px;background:var(--page);color:var(--ink)}
+#nav b{display:block;font-size:13px;margin:18px 10px 4px}#nav a{display:block;padding:5px 10px;border-radius:6px;font-size:14px;color:var(--ink2);text-decoration:none}#nav a.in{padding-left:24px;font-size:13.5px}
+#nav a:hover{color:var(--ink)}#nav a[aria-current]{background:var(--on);color:var(--onink);font-weight:600}#none{font-size:13px;color:var(--ink2);margin:12px 10px}
+main{padding:36px 52px 40px;max-width:920px;min-width:0}
+#toc{position:sticky;top:56px;align-self:start;max-height:calc(100vh - 56px);overflow:auto;padding:42px 14px;font-size:13px}#toc b{display:block;margin-bottom:6px}#toc a{display:block;color:var(--ink2);text-decoration:none;padding:4px 0;line-height:1.4}#toc a:hover{color:var(--ink)}
+h1{font-size:38px;letter-spacing:-.02em;line-height:1.15;margin:0 0 12px}h2{font-size:28px;letter-spacing:-.015em;line-height:1.25;margin:0 0 8px}h3{font-size:19px;margin:32px 0 8px}
+section{padding:48px 0 0;margin-bottom:48px}section+section{border-top:1px solid var(--line)}section:first-child{padding-top:0}
+p,li{max-width:74ch}.lede,.lead{font-size:17.5px;color:var(--ink2);margin:0 0 22px}.caption{font-size:14px;color:var(--ink2);margin:8px 0 20px}
+code{font:.88em var(--mono);background:var(--code);padding:2px 5px;border-radius:4px;overflow-wrap:anywhere}
+.cb{position:relative;margin:12px 0}.cb button{position:absolute;right:8px;top:8px;padding:3px 9px;font-size:12px}
+pre{margin:12px 0;padding:14px 72px 14px 16px;background:var(--code);border:1px solid var(--line);border-radius:8px;overflow-x:auto;font:13.5px/1.6 var(--mono)}.cb pre{margin:0}.card .cb pre{padding:44px 16px 14px}pre code{background:none;padding:0;font:inherit;overflow-wrap:normal}
+.video,.shot{border:1px solid var(--line);border-radius:8px;overflow:hidden;margin:20px 0 0}.video{background:#000}.video video,.shot img{display:block;width:100%;height:auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:22px 32px}.grid.two{grid-template-columns:1fr 1fr;margin-top:24px}.card{min-width:0}.card h3{font-size:16.5px;margin:0 0 4px}.card p{margin:0;color:var(--ink2);font-size:15px}
+.hw{display:grid;grid-template-columns:260px minmax(0,1fr);gap:26px;align-items:center;margin:26px 0}.hw figure{margin:0;text-align:center}.hw figure>a{display:block;background:#eef0f2;border-radius:8px;padding:14px 12px}.hw img{max-width:100%;height:auto;display:block;margin:0 auto}.hw figcaption{font-size:12.5px;color:var(--ink2);margin-top:6px}.hw h3{margin:0 0 6px}.hw p{margin:0 0 8px;color:var(--ink2);font-size:15px}
+.specs{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:13.5px}
+table{width:100%;border-collapse:collapse;font-size:15px;margin:12px 0}th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:13px;color:var(--ink2);border-bottom-width:2px}
+ol.steps{list-style:none;padding:0;margin:0;counter-reset:s}ol.steps>li{position:relative;padding:0 0 26px 46px;counter-increment:s;max-width:none}ol.steps>li>*{min-width:0}ol.steps>li::before{content:counter(s);position:absolute;left:0;top:0;width:30px;height:30px;border-radius:50%;background:var(--on);color:var(--onink);display:grid;place-items:center;font-weight:700;font-size:14px}ol.steps h3{margin:0 0 4px;font-size:17px}ol.steps p{margin:0;color:var(--ink2)}
+.arch,.pipe{border:1px solid var(--line);border-radius:8px;padding:8px;overflow-x:auto;margin:16px 0}.arch svg,.pipe svg{display:block;width:100%;min-width:620px;height:auto}.arch text,.pipe text{font:13px system-ui,sans-serif;fill:var(--ink)}.arch .muted,.pipe .muted{fill:var(--ink2);font-size:12px}.arch text[font-weight],.pipe text[font-weight]{font-weight:700}
+.tag{display:inline-block;justify-self:start;font-size:12px;font-weight:700;padding:2px 9px;border-radius:5px;border:1px solid var(--line);white-space:nowrap;color:var(--ink2)}.tag.done{background:var(--on);border-color:transparent;color:var(--onink)}.tag.next{color:var(--blue);border-color:currentColor}
+.road .item{display:grid;grid-template-columns:96px minmax(0,1fr);gap:18px;padding:18px 0;border-top:1px solid var(--line);align-items:start}.road h3{margin:0 0 4px;font-size:17px}.road p{margin:0;color:var(--ink2);font-size:15px}.lanes{display:grid;grid-template-columns:1fr 1fr;gap:10px 28px;margin-top:8px}.lane b{font-size:14px}.profile{display:inline-block;margin-top:8px;font:12.5px var(--mono);color:var(--ink2)}
+.note{border:1px solid var(--warn);border-radius:8px;padding:12px 16px;margin:20px 0;font-size:15px}
+footer{padding:28px 0 40px;border-top:1px solid var(--line);color:var(--ink2);font-size:14px}
+@media (max-width:1240px){.lay{grid-template-columns:248px minmax(0,1fr)}#toc{display:none}main{padding:32px 36px}}
+@media (max-width:820px){.lay{display:block}#menu{display:block}#nav{display:none;position:fixed;inset:56px 0 0;height:auto;z-index:4;border:0}#nav.open{display:block}main{padding:24px 18px}h1{font-size:30px}h2{font-size:25px}.hw,.grid.two,.lanes,.road .item{grid-template-columns:minmax(0,1fr)}.road .item{gap:8px}.road .tag{justify-self:start}table{display:block;overflow-x:auto}#top{padding:0 12px;gap:6px}#top b{font-size:14px;white-space:nowrap}#top a,#top button{padding:7px 9px}.long{display:none}.cb pre{padding:44px 16px 14px}}
 </style>
 </head>
 <body>
-<nav><div class="wrap">
-  <b>reBot One Compose</b>
-  <span class="links" style="display:flex;gap:20px">
-    <a href="#features">Features</a><a href="#setup">Setup</a><a href="#gr00t">GR00T</a><a href="#troubleshooting">Troubleshooting</a><a href="#roadmap">Roadmap</a>
-  </span>
-  <a class="gh" href="https://github.com/kabilankb/rebot-one-compose">GitHub ↗</a>
-</div></nav>
-
-<div class="wrap">
-<header>
-  <span class="eyebrow">Seeed reBot B601 · LeRobot · Docker</span>
-  <h1>Set up the reBot arm with a <span>single compose</span>.</h1>
-  <p class="lede">Leader → follower teleoperation and live camera views in your browser, from one
-    <code>docker compose up</code>. No host Python setup and no driver juggling. The same container is
-    meant to grow into data collection, VLA and world-model training, and an inference arena.</p>
-  <div class="cta">
-    <a class="btn primary" href="#setup">Set it up</a>
-    <a class="btn ghost" href="https://github.com/kabilankb/rebot-one-compose">View on GitHub</a>
-  </div>
-  <div class="video">
-    <video controls muted playsinline loop preload="metadata" poster="media/poster.jpg">
+<header id="top"><button id="menu" aria-expanded="false">Menu</button><b>reBot One Compose</b><button id="theme">Dark mode</button><a href="https://github.com/kabilankb/rebot-one-compose">GitHub</a></header>
+<div class="lay">
+<nav id="nav" aria-label="Documentation"><input id="q" type="search" placeholder="Search the docs" aria-label="Search the docs"><b>Get started</b><a href="#overview">Overview</a><a href="#gb10">GB10 and Docker Compose</a><a href="#features">What you get</a><a href="#setup">Setup</a><b>Policies</b><a href="#gr00t">Train and run a policy</a><a href="#the-loop" class="in">The loop</a><a href="#from-demonstrations-to-a-running-policy" class="in">Demonstrations to policy</a><a href="#second-route-train-with-lerobot-serve-from-the-workstation" class="in">Train with LeRobot</a><a href="#status" class="in">Status</a><b>Reference</b><a href="#how">How it works</a><a href="#troubleshooting">Troubleshooting</a><a href="#roadmap">Roadmap</a><p id="none" hidden>No section matches.</p></nav>
+<main>
+<section id="overview">
+<h1>reBot One Compose</h1>
+<p class="lede">Leader → follower teleoperation and live camera views in your browser, from one
+    <code>docker compose up</code>. No host Python setup and no driver juggling. Running on a
+    Dell Pro Max with GB10, one desktop beside the robot drives the arm and fine-tunes its policy.</p>
+<h3 id="quick-start">Quick start</h3>
+<pre><code>git clone --recursive https://github.com/kabilankb/rebot-one-compose.git
+cd rebot-one-compose
+sudo ./scripts/setup_can.sh
+./setup.sh</code></pre>
+<p>Then open <code>http://&lt;host&gt;:8800</code>. The <a href="#setup">setup guide</a> explains each step.</p>
+<h3 id="see-it-work">See it work</h3>
+<div class="video">
+    <video width="1280" height="750" controls muted playsinline loop preload="metadata" poster="media/poster.jpg">
       <source src="media/demo.mp4" type="video/mp4">
     </video>
   </div>
   <p class="caption">Real recording: the B601-RS follows the reBot Arm 102 leader at about 50 Hz while the
     UI shows the live camera and leader/follower joint angles. The follower puts a screwdriver into the
     toolbox.</p>
-  <div class="oneliner"><span class="c"># the whole setup</span><br>git clone --recursive https://github.com/kabilankb/rebot-one-compose.git &amp;&amp; cd rebot-one-compose<br>sudo ./scripts/setup_can.sh &amp;&amp; ./setup.sh<br><span class="c"># → http://&lt;host&gt;:8800</span></div>
-</header>
-</div>
+<h3 id="where-to-go-next">Where to go next</h3>
+<ul><li><a href="#gb10">GB10 and Docker Compose</a>: what runs on the workstation, and why.</li>
+<li><a href="#setup">Setup</a>: from an empty machine to a moving arm.</li>
+<li><a href="#gr00t">Train and run a policy</a>: record, fine-tune GR00T N1.7 and run it on the arm.</li></ul>
+</section>
 
-<section id="features"><div class="wrap">
+<section id="gb10">
+  <h2>One desktop, two compose files</h2>
+  <p class="lead">The Dell Pro Max with GB10 sits next to the arm and does both jobs: it controls the robot and trains on what the robot records. Docker Compose starts each job as its own service.</p>
+  <div class="hw">
+    <figure>
+      <a href="https://www.dell.com/en-ca/shop/desktop-computers/spd/dellpromaxwithgb10fcm1253" target="_blank" rel="noopener"><img src="media/dell-pro-max-gb10.png" alt="Front of the Dell Pro Max with GB10: a small black desktop with a hexagonal-mesh front and the Dell logo" width="300" height="105" loading="lazy"></a>
+      <figcaption>Image: <a href="https://www.dell.com/en-ca/shop/desktop-computers/spd/dellpromaxwithgb10fcm1253" target="_blank" rel="noopener">Dell Technologies</a></figcaption>
+    </figure>
+    <div>
+      <h3>Dell Pro Max with GB10</h3>
+      <p>The CPU and GPU share 128 GB of memory, so a GR00T N1.7 fine-tune at batch 32 (about 70 GB) fits on the desk. A 24 GB laptop GPU is too small for it.</p>
+      <div class="specs"><span>NVIDIA GB10 Grace Blackwell</span><span>128 GB unified memory</span><span>aarch64 · Ubuntu 24.04</span><span>Docker 29 · Compose v5</span></div>
+    </div>
+  </div>
+  <div class="grid two">
+    <div class="card"><h3>Control the arm</h3>
+      <p>Leader-to-follower loop at about 50 Hz, live cameras, dataset recording and the web dashboard. Open it from any laptop on the same network.</p>
+      <pre><code>./setup.sh               # first time
+docker compose up -d     # afterwards
+# http://&lt;gb10-ip&gt;:8800</code></pre></div>
+    <div class="card"><h3>Train the policy</h3>
+      <p>GR00T N1.7 fine-tuning at 3.0 s per step at batch 32, so 2,000 steps take about 1 h 40 min. Start it and watch the loss from the dashboard's Train tab.</p>
+      <pre><code>AGENT_NAME=gb10 GR00T_IMAGE=gr00t-spark \
+  docker compose -f gr00t/compose.yaml \
+  up -d --build
+# agent on port 8810</code></pre></div>
+  </div>
+  <h3 id="what-docker-compose-takes-care-of">What Docker Compose takes care of</h3>
+  <table>
+    <tr><th style="width:32%">Need</th><th>In the compose file</th></tr>
+    <tr><td>Arm, leader and cameras</td><td>Host networking exposes <code>can0</code>. <code>/dev</code> is mounted with rules for serial ports and cameras, so you can plug them in after start.</td></tr>
+    <tr><td>GPU for training</td><td><code>gpus: all</code> on the trainer service. Teleop doesn't need the GPU.</td></tr>
+    <tr><td>Calibration and datasets</td><td>Kept on the host in <code>~/.cache/huggingface</code>, so rebuilding the image doesn't lose them.</td></tr>
+    <tr><td>Reboots and crashes</td><td><code>restart: unless-stopped</code> brings both services back, and a health check watches the dashboard.</td></tr>
+  </table>
+  <p class="caption" style="margin-top:12px">Build NVIDIA's <code>gr00t-spark</code> image once before starting the trainer: see <a href="#gr00t">Train and run a policy</a>.</p>
+</section>
+
+<section id="features">
   <h2>What you get</h2>
-  <p class="sub">One container on host networking. It talks to the CAN bus, the leader's USB serial port
+  <p class="lead">One container on host networking. It talks to the CAN bus, the leader's USB serial port
     and your cameras, and serves the control page.</p>
   <div class="grid">
     <div class="card"><h3>One command</h3><p><code>./setup.sh</code> writes <code>.env</code>, checks your hardware, builds and starts the stack. It restarts automatically after a reboot.</p></div>
@@ -147,26 +126,15 @@ footer{padding:40px 0 60px;border-top:1px solid var(--line);color:var(--ink2);fo
     <div class="card"><h3>Live cameras</h3><p>Every USB camera is picked up automatically and streamed as MJPEG. Cameras can be plugged in after start, and an existing MJPEG camera hub can be relayed instead.</p></div>
     <div class="card"><h3>Both B601 variants</h3><p>B601-RS (RobStride, socketcan) and B601-DM (Damiao), through Seeed's official LeRobot plugins, pinned.</p></div>
     <div class="card"><h3>Safe by default</h3><p>Per-tick step limit, pause on over-temperature, the driver's own safe-zero on disconnect, and an optional access token.</p></div>
-    <div class="card"><h3>aarch64 and x86_64</h3><p>Tested on a Dell Pro Max with GB10 (aarch64). CUDA PyTorch is in the image and ready for the training work on the roadmap.</p></div>
+    <div class="card"><h3>aarch64 and x86_64</h3><p>Tested on a Dell Pro Max with GB10 (aarch64). The image includes CUDA PyTorch.</p></div>
   </div>
-  <div class="hw">
-    <figure>
-      <a href="https://www.dell.com/en-ca/shop/desktop-computers/spd/dellpromaxwithgb10fcm1253" target="_blank" rel="noopener"><img src="media/dell-pro-max-gb10.png" alt="Front of the Dell Pro Max with GB10: a small black desktop with a hexagonal-mesh front and the Dell logo" width="300" height="105" loading="lazy"></a>
-      <figcaption>Image: <a href="https://www.dell.com/en-ca/shop/desktop-computers/spd/dellpromaxwithgb10fcm1253" target="_blank" rel="noopener">Dell Technologies</a></figcaption>
-    </figure>
-    <div>
-      <h3>Runs on a Dell Pro Max with GB10</h3>
-      <p>The whole stack runs on this desktop next to the arm: the teleop loop, the camera streams and the web page, in one container. The CUDA PyTorch in the image is there for the training and inference stages on the roadmap, which are meant to run on the same machine.</p>
-      <div class="specs"><span>NVIDIA GB10 Grace Blackwell</span><span>128 GB unified memory</span><span>aarch64 · Ubuntu 24.04</span><span>Docker 29 · Compose v5</span></div>
-    </div>
-  </div>
-  <div class="shot"><img src="media/ui-leader-only.png" alt="Teleop UI: camera tiles, camera settings, arm connection form and joint table" loading="lazy"></div>
+  <div class="shot"><img width="1500" height="950" src="media/ui-leader-only.png" alt="Teleop UI: camera tiles, camera settings, arm connection form and joint table" loading="lazy"></div>
   <p class="caption" style="margin-top:8px">The control page (here in leader-only mode, with a second camera not plugged in).</p>
-</div></section>
+</section>
 
-<section id="setup"><div class="wrap">
+<section id="setup">
   <h2>Setup</h2>
-  <p class="sub">About 15 minutes the first time, most of it the image build.</p>
+  <p class="lead">About 15 minutes the first time, most of it the image build.</p>
   <ol class="steps">
     <li><h3>Requirements</h3>
       <p>Linux with Docker Engine and the Compose v2 plugin, with your user in the <code>docker</code> group. A GPU is not needed for teleop. Power the follower (e-stop released), connect the CAN adapter to its bus, and plug in the leader and cameras over USB.</p></li>
@@ -194,49 +162,12 @@ docker compose run --rm teleop lerobot-calibrate \
       <p><b>Connect</b>: torque turns on and the gripper briefly closes to check its zero. Match the leader to the follower roughly, then <b>Start teleop</b>. <b>PAUSE</b> (Space/Esc) holds the arm. <b>Disconnect</b> moves the follower to its zero pose, then turns torque off.</p></li>
   </ol>
   <div class="note"><b>Safety:</b> Connect, Start teleop and Disconnect all move the follower, so keep the workspace clear. With no token set, anyone who can reach port 8800 can drive the arm. Set <code>DASHBOARD_TOKEN</code> in <code>.env</code> on shared networks.</div>
-</div></section>
+</section>
 
-<section id="how"><div class="wrap">
-  <h2>How it works</h2>
-  <p class="sub">One control thread owns the hardware; the web handlers only set flags and read snapshots. Each camera has a capture thread that keeps the newest JPEG for any number of viewers.</p>
-  <div class="arch">
-    <svg viewBox="0 0 960 300" role="img" aria-label="Leader, follower and cameras connect to the container, which serves the browser UI and reads calibration files">
-      <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--ink2)"/></marker></defs>
-      <g fill="none" stroke="var(--line)" stroke-width="1.5">
-        <rect x="20" y="30" width="230" height="58" rx="10" fill="var(--code)"/>
-        <rect x="20" y="121" width="230" height="58" rx="10" fill="var(--code)"/>
-        <rect x="20" y="212" width="230" height="58" rx="10" fill="var(--code)"/>
-        <rect x="350" y="40" width="270" height="220" rx="14" fill="var(--surface)" stroke="var(--accent)" stroke-width="2"/>
-        <rect x="720" y="60" width="220" height="70" rx="10" fill="var(--code)"/>
-        <rect x="720" y="170" width="220" height="70" rx="10" fill="var(--code)"/>
-      </g>
-      <g stroke="var(--ink2)" stroke-width="1.5" fill="none" marker-end="url(#ar)">
-        <path d="M250,59 C300,59 300,110 348,110"/>
-        <path d="M250,150 L348,150" marker-start="url(#ar)"/>
-        <path d="M250,241 C300,241 300,190 348,190"/>
-        <path d="M620,120 C670,120 670,95 718,95" marker-start="url(#ar)"/>
-        <path d="M718,205 C670,205 670,180 622,180"/>
-      </g>
-      <text x="36" y="56" font-weight="600">reBot Arm 102 leader</text><text x="36" y="76" class="muted">USB serial · /dev/ttyUSB0</text>
-      <text x="36" y="147" font-weight="600">B601 follower</text><text x="36" y="167" class="muted">RobStride · CAN can0 · 1 Mbit/s</text>
-      <text x="36" y="238" font-weight="600">USB cameras</text><text x="36" y="258" class="muted">/dev/video* · MJPG</text>
-      <text x="370" y="72" font-weight="700">rebot-one-compose</text>
-      <text x="370" y="92" class="muted">host network · runs as your uid</text>
-      <text x="370" y="128">FastAPI web server</text>
-      <text x="370" y="152">50 Hz leader → follower loop</text>
-      <text x="370" y="176">camera capture threads</text>
-      <text x="370" y="200">LeRobot + Seeed plugins</text>
-      <text x="370" y="224" class="muted">motorbridge 0.6.1 · CUDA PyTorch</text>
-      <text x="736" y="90" font-weight="600">Browser :8800</text><text x="736" y="110" class="muted">controls · joints · MJPEG</text>
-      <text x="736" y="200" font-weight="600">Calibration files</text><text x="736" y="220" class="muted">~/.cache/huggingface/lerobot</text>
-    </svg>
-  </div>
-</div></section>
+<section id="gr00t">
 
-<section id="gr00t"><div class="wrap">
-  <span class="eyebrow">GR00T N1.7 · real arm · inference on Jetson Thor</span>
-  <h2 style="margin-top:12px">Train and run a policy on the real arm</h2>
-  <p class="sub">The <a href="https://kabilankb.github.io/rebot-duo-course/">reBot Duo course</a> ran the simulator on the workstation and the policy on a Jetson AGX Thor. Here the simulator is replaced by the real B601. Thor drives the arm, records the demonstrations, and runs NVIDIA GR00T N1.7 next to it. Fine-tuning runs on whichever GPU machine is free. You watch and control it all from a laptop browser.</p>
+  <h2>Train and run a policy on the real arm</h2>
+  <p class="lead">The <a href="https://kabilankb.github.io/rebot-duo-course/">reBot Duo course</a> ran the simulator on the workstation and the policy on a Jetson AGX Thor. Here the simulator is replaced by the real B601. Thor drives the arm, records the demonstrations, and runs NVIDIA GR00T N1.7 next to it. Fine-tuning runs on whichever GPU machine is free. You watch and control it all from a laptop browser.</p>
 
   <div class="hw">
     <figure>
@@ -261,7 +192,7 @@ docker compose run --rm teleop lerobot-calibrate \
     </div>
   </div>
 
-  <h3 style="margin:34px 0 10px;font-size:20px">The loop</h3>
+  <h3 id="the-loop">The loop</h3>
   <div class="arch">
     <svg viewBox="0 0 980 520" role="img" aria-label="The laptop browser talks to the dashboard on Jetson Thor. Thor drives the arm and runs the GR00T policy server. Datasets go to GPU trainers; checkpoints come back to Thor.">
       <defs><marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--ink2)"/></marker></defs>
@@ -326,7 +257,7 @@ docker compose run --rm teleop lerobot-calibrate \
   </div>
   <p class="caption" style="margin-top:8px">Adapted from Module 5 (hardware in the loop) of the reBot Duo course: the Isaac Lab scene on the workstation becomes the real arm on Thor, and the vla-edge SmolVLA server becomes the GR00T N1.7 policy server on the same Thor.</p>
 
-  <h3 style="margin:34px 0 10px;font-size:20px">From demonstrations to a running policy</h3>
+  <h3 id="from-demonstrations-to-a-running-policy">From demonstrations to a running policy</h3>
   <ol class="steps">
     <li><h3>Record on Thor</h3><p>Operate tab: start teleop, then record episodes of one task (GR00T suggests 100+, about 30 for a narrow task). Check them on the Data tab and replay one on the follower.</p></li>
     <li><h3>Start an agent on each GPU machine</h3><p>Build NVIDIA's GR00T image from <a href="https://github.com/NVIDIA/Isaac-GR00T">Isaac-GR00T</a>, then run the trainer service next to it:</p>
@@ -351,14 +282,14 @@ AGENT_NAME=rtx6000 GR00T_IMAGE=gr00t docker compose -f gr00t/compose.yaml up -d 
   <div class="shot"><img src="media/ui-data-3d.jpg" alt="Data tab: an episode's two camera videos, the arm's recorded pose in 3D at the playback cursor, and per-joint action and state plots" width="1200" height="1072" loading="lazy"></div>
   <p class="caption" style="margin-top:8px">Data tab: the recorded arm pose follows the playback cursor. The 3D model is Seeed Studio's B601-RS URDF (MIT licence), simplified from 732,000 to 90,000 triangles so it loads from the robot over the LAN.</p>
 
-  <h3 style="margin:34px 0 10px;font-size:20px">Second route: train with LeRobot, serve from the workstation</h3>
+  <h3 id="second-route-train-with-lerobot-serve-from-the-workstation">Second route: train with LeRobot, serve from the workstation</h3>
   <p>If you fine-tune GR00T N1.7 with LeRobot (<code>lerobot-train --policy.type=groot</code>) on the dashboard's recordings, <code>gr00t/lerobot_server.py</code> serves that checkpoint to the same Policy tab. Thor still reads the cameras and drives the arm; the model runs on the workstation's GPU over the LAN.</p>
 <pre><code># on the GPU workstation, with the Python of the LeRobot checkout that trained the model
 RUNS_DIR=~/rebot-gr00t/lr-runs AGENT_NAME=rtx6000 python gr00t/lerobot_server.py
 # offline check against a recording, through the same code path the robot uses
 python gr00t/lerobot_server.py --selftest rebot70/003000 --episode 65</code></pre>
   <p style="margin-top:8px">Add it on the Train tab as <code>rtx6000=http://&lt;ip&gt;:8810</code>, pick it under “Serve on”, and start the server.</p>
-  <h3 style="margin:24px 0 10px;font-size:20px">Status</h3>
+  <h3 id="status">Status</h3>
   <table id="gstatus">
     <tr><th style="width:44%">Step</th><th>Result</th></tr>
     <tr><td>GR00T N1.7 environment on Jetson AGX Thor, JetPack 7.0</td><td><span class="tag done">verified</span> PyTorch 2.13 cu132 from GR00T's JetPack 7.2 lock, CUDA available</td></tr>
@@ -379,11 +310,48 @@ python gr00t/lerobot_server.py --selftest rebot70/003000 --episode 65</code></pr
     <tr><td>A policy that completes the task on the real arm</td><td><span class="tag next">next</span> train longer (10,000+ steps), re-check on held-out episodes until it clearly beats holding still, then simulate and run</td></tr>
   </table>
   <div class="note"><b>Safety.</b> A learned policy can move the arm anywhere its joint limits allow. Keep the workspace clear and a hand near STOP. Start with a dry run and a short time limit, and lower “max change per tick” for the first runs. Agents have no login unless you set <code>AGENT_TOKEN</code>: keep port 8810 on a trusted network.</div>
-</div></section>
+</section>
 
-<section id="troubleshooting"><div class="wrap">
+<section id="how">
+  <h2>How it works</h2>
+  <p class="lead">One control thread owns the hardware; the web handlers only set flags and read snapshots. Each camera has a capture thread that keeps the newest JPEG for any number of viewers.</p>
+  <div class="arch">
+    <svg viewBox="0 0 960 300" role="img" aria-label="Leader, follower and cameras connect to the container, which serves the browser UI and reads calibration files">
+      <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--ink2)"/></marker></defs>
+      <g fill="none" stroke="var(--line)" stroke-width="1.5">
+        <rect x="20" y="30" width="230" height="58" rx="10" fill="var(--code)"/>
+        <rect x="20" y="121" width="230" height="58" rx="10" fill="var(--code)"/>
+        <rect x="20" y="212" width="230" height="58" rx="10" fill="var(--code)"/>
+        <rect x="350" y="40" width="270" height="220" rx="14" fill="var(--surface)" stroke="var(--accent)" stroke-width="2"/>
+        <rect x="720" y="60" width="220" height="70" rx="10" fill="var(--code)"/>
+        <rect x="720" y="170" width="220" height="70" rx="10" fill="var(--code)"/>
+      </g>
+      <g stroke="var(--ink2)" stroke-width="1.5" fill="none" marker-end="url(#ar)">
+        <path d="M250,59 C300,59 300,110 348,110"/>
+        <path d="M250,150 L348,150" marker-start="url(#ar)"/>
+        <path d="M250,241 C300,241 300,190 348,190"/>
+        <path d="M620,120 C670,120 670,95 718,95" marker-start="url(#ar)"/>
+        <path d="M718,205 C670,205 670,180 622,180"/>
+      </g>
+      <text x="36" y="56" font-weight="600">reBot Arm 102 leader</text><text x="36" y="76" class="muted">USB serial · /dev/ttyUSB0</text>
+      <text x="36" y="147" font-weight="600">B601 follower</text><text x="36" y="167" class="muted">RobStride · CAN can0 · 1 Mbit/s</text>
+      <text x="36" y="238" font-weight="600">USB cameras</text><text x="36" y="258" class="muted">/dev/video* · MJPG</text>
+      <text x="370" y="72" font-weight="700">rebot-one-compose</text>
+      <text x="370" y="92" class="muted">host network · runs as your uid</text>
+      <text x="370" y="128">FastAPI web server</text>
+      <text x="370" y="152">50 Hz leader → follower loop</text>
+      <text x="370" y="176">camera capture threads</text>
+      <text x="370" y="200">LeRobot + Seeed plugins</text>
+      <text x="370" y="224" class="muted">motorbridge 0.6.1 · CUDA PyTorch</text>
+      <text x="736" y="90" font-weight="600">Browser :8800</text><text x="736" y="110" class="muted">controls · joints · MJPEG</text>
+      <text x="736" y="200" font-weight="600">Calibration files</text><text x="736" y="220" class="muted">~/.cache/huggingface/lerobot</text>
+    </svg>
+  </div>
+</section>
+
+<section id="troubleshooting">
   <h2>Troubleshooting</h2>
-  <p class="sub">These are the problems we actually hit while setting this up.</p>
+  <p class="lead">These are the problems we actually hit while setting this up.</p>
   <table>
     <tr><th style="width:36%">Symptom</th><th>Cause / fix</th></tr>
     <tr><td><code>ensure_mode failed: register 10 not received</code></td><td>The follower motors don't answer. Run <code>./scripts/ping_motors.sh</code>. If all motors reply, the <b>follower type is wrong</b> (B601-RS vs B601-DM; a Damiao-only driver gets no reply from RobStride motors). If none reply, check motor power, the e-stop, CAN wiring and termination, and that <code>can0</code> is up at 1 Mbit/s.</td></tr>
@@ -393,11 +361,11 @@ python gr00t/lerobot_server.py --selftest rebot70/003000 --episode 65</code></pr
     <tr><td><code>can0: DOWN</code></td><td><code>sudo ./scripts/setup_can.sh</code></td></tr>
     <tr><td>Leader not found</td><td>Check <code>ls /dev/serial/by-id/</code> and pick the port in the UI. Your user needs to be in the <code>dialout</code> group.</td></tr>
   </table>
-</div></section>
+</section>
 
-<section id="roadmap"><div class="wrap">
+<section id="roadmap">
   <h2>Roadmap: real and sim</h2>
-  <p class="sub">The plan is for the same compose file to run the whole loop on the reBot: collect data, train, run inference and compare policies. Every stage has a real-arm track and a simulation track that share one data format. Only teleop and cameras exist today; everything else is planned.</p>
+  <p class="lead">The plan is for the same compose file to run the whole loop on the reBot: collect data, train, run inference and compare policies. Every stage has a real-arm track and a simulation track that share one data format. Only teleop and cameras exist today; everything else is planned.</p>
 
   <div class="pipe">
     <svg viewBox="0 0 980 282" role="img" aria-label="Pipeline: the real arm and the Isaac Sim twin both feed LeRobot datasets, which train VLA policies and world models; trained policies run on the real arm and in sim, and the arena compares them">
@@ -471,14 +439,31 @@ python gr00t/lerobot_server.py --selftest rebot70/003000 --episode 65</code></pr
       <span class="profile">profile: arena</span></div></div>
   </div>
   <div class="note"><b>Starting point for sim:</b> an Isaac Lab twin of the B601 already exists outside this repo: a green-cube pick with scripted demos and domain randomization, leader-driven demos and policy evaluation over a socket, plus <a href="https://github.com/kabilankb/rebot-isaacsim-bridge">rebot-isaacsim-bridge</a> for mirroring a live teleop session into Isaac Sim. The plan is to bring that into a compose profile using the B601-RS model.</div>
-</div></section>
-
-<footer><div class="wrap">
+</section>
+<footer>
   Built on <a href="https://github.com/huggingface/lerobot">LeRobot</a>, the <a href="https://github.com/Seeed-Projects/lerobot">Seeed LeRobot fork</a>,
   Seeed's <a href="https://github.com/Seeed-Projects/lerobot-robot-seeed-b601">B601</a> and
   <a href="https://github.com/Seeed-Projects/lerobot-teleoperator-rebot-arm-102">reBot Arm 102</a> plugins, and
   <a href="https://pypi.org/project/motorbridge/">motorbridge</a>. MIT licensed ·
   <a href="https://github.com/kabilankb/rebot-one-compose">github.com/kabilankb/rebot-one-compose</a>
-</div></footer>
+</footer>
+</main>
+<aside id="toc" aria-label="On this page"></aside>
+</div>
+<script>
+const $=q=>document.querySelector(q),root=document.documentElement,secs=[...document.querySelectorAll("main>section")],links=[...document.querySelectorAll("#nav a")];
+document.querySelectorAll("main pre").forEach(p=>{const d=document.createElement("div"),b=document.createElement("button");d.className="cb";p.replaceWith(d);b.textContent="Copy";d.append(p,b);
+  b.onclick=async()=>{try{await navigator.clipboard.writeText(p.textContent);b.textContent="Copied"}catch{getSelection().selectAllChildren(p);b.textContent="Press Ctrl+C"}setTimeout(()=>b.textContent="Copy",1800)}});
+const marks=links.map(a=>({a,el:document.getElementById(a.hash.slice(1))})).filter(m=>m.el);let cur,curSec;
+function here(){const end=innerHeight+scrollY>=document.body.scrollHeight-4,vis=marks.filter(m=>m.el.getClientRects().length),m=(end?vis:vis.filter(m=>m.el.getBoundingClientRect().top<150)).at(-1)||vis[0];if(!m)return;
+  if(m!==cur){cur=m;for(const x of marks)x===m?x.a.setAttribute("aria-current","true"):x.a.removeAttribute("aria-current")}
+  const s=m.el.closest("section");if(s===curSec)return;curSec=s;const hs=[...s.querySelectorAll("h3[id]")];$("#toc").replaceChildren();if(!hs.length)return;const b=document.createElement("b");b.textContent="On this page";$("#toc").append(b);
+  for(const h of hs){const a=document.createElement("a");a.href="#"+h.id;a.textContent=h.textContent;$("#toc").append(a)}}
+addEventListener("scroll",here,{passive:true});here();
+$("#q").oninput=e=>{const q=e.target.value.trim().toLowerCase();let n=0;for(const s of secs){s.hidden=!s.textContent.toLowerCase().includes(q);n+=!s.hidden}for(const m of marks)m.a.hidden=m.el.closest("section").hidden;
+  for(const b of document.querySelectorAll("#nav b")){let x=b.nextElementSibling,any=false;while(x&&x.tagName==="A"){any||=!x.hidden;x=x.nextElementSibling}b.hidden=!any}$("#none").hidden=n>0;curSec=null;here()};
+const nav=o=>{$("#nav").classList.toggle("open",o);$("#menu").setAttribute("aria-expanded",o)};$("#menu").onclick=()=>nav(!$("#nav").classList.contains("open"));$("#nav").addEventListener("click",e=>e.target.closest("a")&&nav(false));
+const label=()=>$("#theme").innerHTML=(root.dataset.theme==="dark"?"Light":"Dark")+'<span class="long"> mode</span>';$("#theme").onclick=()=>{root.dataset.theme=root.dataset.theme==="dark"?"light":"dark";try{localStorage.setItem("theme",root.dataset.theme)}catch{}label()};label();
+</script>
 </body>
 </html>
